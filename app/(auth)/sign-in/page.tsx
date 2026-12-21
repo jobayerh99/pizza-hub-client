@@ -39,13 +39,25 @@ export default function SignInPage() {
                 return;
             }
             // Confirm the session against Express and read the trusted
-            // MongoDB role before navigating (role-specific dashboards
-            // arrive in Phase 3; until then land on Home).
-            await getCurrentUser();
+            // MongoDB role before navigating. If THIS step fails, sign-in
+            // itself already succeeded — say so accurately instead of
+            // blaming the whole sign-in.
+            try {
+                await getCurrentUser();
+            } catch (verifyErr) {
+                const detail =
+                    verifyErr instanceof Error ? verifyErr.message : "server verification failed";
+                setError(`You are signed in, but PizzaHub server verification failed: ${detail}`);
+                return;
+            }
             router.push(callbackUrl);
             router.refresh();
-        } catch {
-            setError("Could not reach the server. Please try again.");
+        } catch (err) {
+            setError(
+                err instanceof Error && err.message
+                    ? err.message
+                    : "Could not reach the server. Please try again."
+            );
         } finally {
             setSubmitting(false);
         }

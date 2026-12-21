@@ -42,6 +42,8 @@ async function fetchJwtToken(): Promise<string> {
     const res = await fetch("/api/auth/token", {
         credentials: "include",
         cache: "no-store",
+    }).catch(() => {
+        throw new ApiError(0, "Could not reach the PizzaHub server. Please make sure the Express backend is running.");
     });
     if (!res.ok) {
         throw new ApiError(res.status, "Your session is missing or expired. Please sign in again.");
@@ -83,6 +85,11 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
         headers: finalHeaders,
         body: finalBody,
         cache: "no-store",
+    }).catch(() => {
+        throw new ApiError(
+            0,
+            `Could not reach the PizzaHub server at ${API_BASE_URL}. Please make sure the Express backend is running there.`
+        );
     });
 
     const payload = (await res.json().catch(() => null)) as

@@ -47,7 +47,13 @@ function ThemeHotkey() {
         return
       }
 
-      if (event.key.toLowerCase() !== "d") {
+      // Some keyboards/IME/virtual keyboards dispatch keydown events
+      // with an undefined or empty `key`; never dereference blindly.
+      if (
+        typeof event.key !== "string" ||
+        event.key.length !== 1 ||
+        event.key.toLowerCase() !== "d"
+      ) {
         return
       }
 

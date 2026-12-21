@@ -57,7 +57,17 @@ export default function SignUpPage() {
                 return;
             }
             // Verify against Express: confirms the trusted MongoDB role.
-            const currentUser = await getCurrentUser();
+            // Signup itself already succeeded if this step fails — report
+            // that accurately instead of a generic reachability error.
+            let currentUser;
+            try {
+                currentUser = await getCurrentUser();
+            } catch (verifyErr) {
+                const detail =
+                    verifyErr instanceof Error ? verifyErr.message : "server verification failed";
+                setError(`Account created and you are signed in, but PizzaHub server verification failed: ${detail}`);
+                return;
+            }
             if (currentUser.role !== role) {
                 setError("Account created, but its role could not be confirmed. Please sign in.");
                 return;
@@ -65,8 +75,12 @@ export default function SignUpPage() {
             // Role dashboards are built in Phase 3; land on Home until then.
             router.push("/");
             router.refresh();
-        } catch {
-            setError("Could not reach the server. Please try again.");
+        } catch (err) {
+            setError(
+                err instanceof Error && err.message
+                    ? err.message
+                    : "Could not reach the server. Please try again."
+            );
         } finally {
             setSubmitting(false);
         }

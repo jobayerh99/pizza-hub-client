@@ -19,6 +19,9 @@ export default async function VendorDashboardLayout({ children }: { children: Re
                 <Link href="/vendor-dashboard/customer-orders" className="rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
                     Customer Orders
                 </Link>
+                <Link href="/vendor-dashboard/subscription" className="rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
+                    Subscription
+                </Link>
             </nav>
             {children}
         </div>

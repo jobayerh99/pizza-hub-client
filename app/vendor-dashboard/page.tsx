@@ -1,0 +1,75 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ApiError } from "@/lib/api";
+import { getVendorStats, type VendorStats } from "@/lib/orders";
+import { Button } from "@/components/ui/button";
+
+export default function VendorOverviewPage() {
+    const [stats, setStats] = useState<VendorStats | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        let cancelled = false;
+        getVendorStats()
+            .then((s) => {
+                if (!cancelled) setStats(s);
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not load dashboard statistics.");
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    const cards: { label: string; value: number | undefined; hint?: string }[] = [
+        { label: "Total menu items", value: stats?.totalMenuItems },
+        { label: "Active menu items", value: stats?.activeMenuItems, hint: stats && !stats.isPremium ? "Free plan limit: 3" : undefined },
+        { label: "Pending customer orders", value: stats?.pendingOrders },
+        { label: "Accepted orders", value: stats?.acceptedOrders },
+    ];
+
+    return (
+        <main>
+            <h1 className="text-2xl font-bold">Vendor Overview</h1>
+
+            {error && (
+                <p role="alert" className="mt-4 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>
+            )}
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {cards.map((card) => (
+                    <div key={card.label} className="rounded-xl border border-border bg-card p-5">
+                        <p className="text-sm text-muted-foreground">{card.label}</p>
+                        <p className="mt-1 text-3xl font-bold">{loading ? "…" : (card.value ?? 0)}</p>
+                        {card.hint && <p className="mt-1 text-xs text-muted-foreground">{card.hint}</p>}
+                    </div>
+                ))}
+            </div>
+
+            <div className="mt-6 rounded-xl border border-border bg-card p-5">
+                <p className="text-sm text-muted-foreground">Current subscription plan</p>
+                <p className="mt-1 text-lg font-semibold capitalize">
+                    {loading ? "…" : stats?.isPremium ? "Premium" : "Free"}
+                    {stats?.subscriptionExpiresAt && stats.subscriptionPlan === "premium"
+                        ? ` (expires ${new Date(stats.subscriptionExpiresAt).toLocaleDateString()})`
+                        : ""}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                    <Link href="/vendor-dashboard/customer-orders">
+                        <Button variant="outline" className="h-9">Customer Orders</Button>
+                    </Link>
+                    <Link href="/vendor-dashboard/menu-items">
+                        <Button variant="outline" className="h-9">My Menu Items</Button>
+                    </Link>
+                </div>
+            </div>
+        </main>
+    );
+}

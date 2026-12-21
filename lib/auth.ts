@@ -1,11 +1,8 @@
 import { betterAuth } from "better-auth";
-import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
-const client = new MongoClient("mongodb://localhost:27017/database");
-const db = client.db('pizza-hub-db');
+import { getMongoClient, getMongoDb } from "@/lib/mongodb";
 
 export const auth = betterAuth({
-    
     emailAndPassword: {
         enabled: true,
     },
@@ -15,7 +12,7 @@ export const auth = betterAuth({
             clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
         },
     },
-    database: mongodbAdapter(db, {
-        client,
+    database: mongodbAdapter(getMongoDb(), {
+        client: getMongoClient(),
     }),
 });

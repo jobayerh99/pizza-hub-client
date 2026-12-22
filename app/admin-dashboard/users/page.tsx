@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "@/lib/api";
-import { getAdminUsers, setUserBlocked, type AdminUser } from "@/lib/admin";
+import { getAdminUser, getAdminUsers, setUserBlocked, type AdminUser } from "@/lib/admin";
 import { formatDateTime } from "@/lib/subscriptions";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -21,7 +21,17 @@ export default function AdminUsersPage() {
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [target, setTarget] = useState<AdminUser | null>(null);
+    const [details, setDetails] = useState<AdminUser | null>(null);
     const [busy, setBusy] = useState(false);
+
+    async function openDetails(user: AdminUser) {
+        setError(null);
+        try {
+            setDetails(await getAdminUser(user.id));
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : "Could not load user details.");
+        }
+    }
 
     const load = useCallback(async () => {
         try {
@@ -115,7 +125,15 @@ export default function AdminUsersPage() {
                             {users.map((user) => (
                                 <tr key={user.id} className="border-t border-border">
                                     <td className="px-4 py-3">
-                                        <span className="font-medium">{user.name ?? "—"}</span>
+                                        <span className="flex items-center gap-2">
+                                            {user.image ? (
+                                                // eslint-disable-next-line @next/next/no-img-element
+                                                <img src={user.image} alt="" className="h-8 w-8 rounded-full object-cover" />
+                                            ) : (
+                                                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-xs font-semibold">{(user.name ?? "?").slice(0, 1).toUpperCase()}</span>
+                                            )}
+                                            <span className="font-medium">{user.name ?? "—"}</span>
+                                        </span>
                                         <span className="block text-xs text-muted-foreground">{user.email}</span>
                                         {user.businessName && <span className="block text-xs text-muted-foreground">{user.businessName}</span>}
                                     </td>
@@ -135,15 +153,18 @@ export default function AdminUsersPage() {
                                         )}
                                     </td>
                                     <td className="px-4 py-3">
-                                        {user.role !== "admin" && (
-                                            <Button
-                                                variant={user.isBlocked ? "outline" : "destructive"}
-                                                className="h-8 px-3 text-xs"
-                                                onClick={() => setTarget(user)}
-                                            >
-                                                {user.isBlocked ? "Unblock" : "Block"}
-                                            </Button>
-                                        )}
+                                        <span className="flex gap-2">
+                                            <Button variant="outline" className="h-8 px-3 text-xs" onClick={() => void openDetails(user)}>Details</Button>
+                                            {user.role !== "admin" && (
+                                                <Button
+                                                    variant={user.isBlocked ? "outline" : "destructive"}
+                                                    className="h-8 px-3 text-xs"
+                                                    onClick={() => setTarget(user)}
+                                                >
+                                                    {user.isBlocked ? "Unblock" : "Block"}
+                                                </Button>
+                                            )}
+                                        </span>
                                     </td>
                                 </tr>
                             ))}
@@ -157,6 +178,34 @@ export default function AdminUsersPage() {
                     <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
                     <span className="text-sm">Page {page} of {totalPages}</span>
                     <Button variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next</Button>
+                </div>
+            )}
+
+            {details && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation" onClick={() => setDetails(null)}>
+                    <div role="dialog" aria-modal="true" aria-label="User details" className="w-full max-w-lg rounded-xl bg-background p-6 shadow-lg" onClick={(e) => e.stopPropagation()}>
+                        <h2 className="text-lg font-semibold">User details</h2>
+                        <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+                            {[
+                                ["Name", details.name ?? "—"],
+                                ["Email", details.email ?? "—"],
+                                ["Role", details.role ?? "—"],
+                                ["Business", details.businessName ?? "—"],
+                                ["Plan", details.subscriptionPlan],
+                                ["Plan expires", formatDateTime(details.subscriptionExpiresAt)],
+                                ["Registered", formatDateTime(details.createdAt)],
+                                ["Status", details.isBlocked ? "Blocked" : "Active"],
+                            ].map(([label, value]) => (
+                                <div key={label}>
+                                    <dt className="text-muted-foreground">{label}</dt>
+                                    <dd className="font-medium break-all">{value}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                        <div className="mt-6 flex justify-end">
+                            <Button variant="outline" onClick={() => setDetails(null)}>Close</Button>
+                        </div>
+                    </div>
                 </div>
             )}
 

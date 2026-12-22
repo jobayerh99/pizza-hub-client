@@ -1,6 +1,6 @@
 import { apiRequest } from "@/lib/api";
 
-export type SubscriptionStatus = "active" | "pending" | "cancelled" | "expired" | "free";
+export type SubscriptionStatus = "active" | "pending" | "cancelled" | "expired" | "free" | "past_due";
 export type TransactionStatus =
     | "pending"
     | "paid"
@@ -38,6 +38,8 @@ export interface SubscriptionState {
     status: SubscriptionStatus;
     subscriptionExpiresAt: string | null;
     premiumCancelledAt: string | null;
+    stripeSubscriptionId?: string | null;
+    stripeSubscriptionStatus?: string | null;
     latestTransaction: Transaction | null;
 }
 

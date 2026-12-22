@@ -111,12 +111,20 @@ export default function VendorSubscriptionPage() {
                 </div>
 
                 {sub?.isPremiumActive ? (
+                    <>
+                    {sub.premiumCancelledAt && (
+                        <p className="mt-3 text-sm text-amber-800">Cancellation requested — Premium stays active until {formatDateTime(sub.subscriptionExpiresAt)}, then your plan returns to Free. No further action is needed.</p>
+                    )}
+                    {sub.status === "past_due" && (
+                        <p className="mt-3 text-sm text-red-700">Your latest recurring payment failed (past due). Premium remains only until the current period ends; update your payment method with Stripe to keep Premium.</p>
+                    )}
                     <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                         <div><dt className="text-muted-foreground">Premium expires</dt><dd className="font-medium">{formatDateTime(sub.subscriptionExpiresAt)}</dd></div>
                         <div><dt className="text-muted-foreground">Remaining Premium time</dt><dd className="font-medium">{daysLeft !== null ? `${daysLeft} day${daysLeft === 1 ? "" : "s"}` : "—"}</dd></div>
                         <div><dt className="text-muted-foreground">Activated (latest payment)</dt><dd className="font-medium">{formatDateTime(latestPaid?.verifiedAt ?? latestPaid?.periodStart ?? null)}</dd></div>
                         <div><dt className="text-muted-foreground">Payment</dt><dd className="font-medium">{latestPaid ? formatMoney(latestPaid.amount, latestPaid.currency) : "—"}</dd></div>
                     </dl>
+                    </>
                 ) : (
                     <div className="mt-4 text-sm">
                         <p>
@@ -140,7 +148,7 @@ export default function VendorSubscriptionPage() {
                             {busy ? "Starting checkout…" : "Upgrade to Premium — $20"}
                         </Button>
                     )}
-                    {sub?.isPremiumActive && (
+                    {sub?.isPremiumActive && !sub.premiumCancelledAt && (
                         <Button variant="destructive" className="h-10" onClick={() => setConfirmingCancel(true)}>
                             Cancel Premium Access
                         </Button>

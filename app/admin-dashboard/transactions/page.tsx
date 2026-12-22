@@ -25,6 +25,7 @@ export default function AdminTransactionsPage() {
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("");
+    const [plan, setPlan] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<Transaction | null>(null);
@@ -34,6 +35,7 @@ export default function AdminTransactionsPage() {
             const res = await getAdminTransactions({
                 search: search || undefined,
                 status: status || undefined,
+                plan: plan || undefined,
                 page,
                 limit: 10,
             });
@@ -45,7 +47,7 @@ export default function AdminTransactionsPage() {
         } finally {
             setLoading(false);
         }
-    }, [search, status, page]);
+    }, [search, status, plan, page]);
 
     useEffect(() => {
         const t = setTimeout(() => setSearch(searchInput.trim()), 400);
@@ -81,6 +83,10 @@ export default function AdminTransactionsPage() {
                     <option value="expired">Expired</option>
                     <option value="refunded">Refunded</option>
                     <option value="partially_refunded">Partially refunded</option>
+                </select>
+                <select value={plan} onChange={(e) => { setPlan(e.target.value); setPage(1); }} className={inputClass} aria-label="Filter by plan">
+                    <option value="">All plans</option>
+                    <option value="premium">Premium</option>
                 </select>
             </form>
 

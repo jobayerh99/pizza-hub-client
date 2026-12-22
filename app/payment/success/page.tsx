@@ -48,7 +48,7 @@ export default function PaymentSuccessPage() {
         <main className="mx-auto w-full max-w-xl p-6 text-center">
             {sub?.isPremiumActive ? (
                 <>
-                    <h1 className="text-2xl font-bold">Premium is active 🎉</h1>
+                    <h1 className="text-2xl font-bold">Premium is active</h1>
                     <p className="mt-3 text-sm text-muted-foreground">
                         Stripe webhook confirmation received. Your one year of Premium runs until{" "}
                         {sub.subscriptionExpiresAt ? new Date(sub.subscriptionExpiresAt).toLocaleDateString() : "—"}.

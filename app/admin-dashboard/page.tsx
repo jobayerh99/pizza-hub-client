@@ -30,6 +30,7 @@ export default function AdminOverviewPage() {
         { label: "Total registered users", value: stats?.totalUsers },
         { label: "Vendors", value: stats?.totalVendors },
         { label: "Customers", value: stats?.totalCustomers },
+        { label: "Admins", value: stats?.totalAdmins },
         { label: "Total menu items", value: stats?.totalMenuItems },
         { label: "Pending menu items", value: stats?.pendingMenuItems },
         { label: "Total transactions", value: stats?.totalTransactions },

@@ -1,0 +1,215 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { ChevronDown, Menu, X } from "lucide-react";
+import { authClient } from "@/lib/auth-client";
+import { getCurrentUser, type AuthUser } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-toggle";
+
+const DASHBOARD_BY_ROLE: Record<string, string> = {
+    customer: "/customer-dashboard",
+    vendor: "/vendor-dashboard",
+    admin: "/admin-dashboard",
+};
+
+export function Navbar() {
+    const router = useRouter();
+    const pathname = usePathname();
+    const { data: session, isPending } = authClient.useSession();
+    const [me, setMe] = useState<AuthUser | null>(null);
+    const [mobileOpen, setMobileOpen] = useState(false);
+    const [dropdownOpen, setDropdownOpen] = useState(false);
+    const dropdownRef = useRef<HTMLDivElement>(null);
+
+    const sessionUser = session?.user as
+        | { id: string; name?: string; image?: string | null; role?: string }
+        | undefined;
+    const role = me?.role ?? sessionUser?.role ?? null;
+    const displayName = me?.name ?? sessionUser?.name ?? "Account";
+    const avatarUrl = me?.image ?? sessionUser?.image ?? null;
+    const dashboardPath = role ? DASHBOARD_BY_ROLE[role] : null;
+
+    // Trusted role/profile refresh whenever the session identity changes.
+    useEffect(() => {
+        if (!sessionUser?.id) {
+            setMe(null);
+            return;
+        }
+        let cancelled = false;
+        getCurrentUser()
+            .then((u) => {
+                if (!cancelled) setMe(u);
+            })
+            .catch(() => {
+                if (!cancelled) setMe(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [sessionUser?.id]);
+
+    // Close menus on navigation / outside click / Escape.
+    useEffect(() => {
+        setMobileOpen(false);
+        setDropdownOpen(false);
+    }, [pathname]);
+
+    useEffect(() => {
+        function onClick(event: MouseEvent) {
+            if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+                setDropdownOpen(false);
+            }
+        }
+        function onKey(event: KeyboardEvent) {
+            if (event.key === "Escape") {
+                setDropdownOpen(false);
+                setMobileOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", onClick);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("mousedown", onClick);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, []);
+
+    async function handleSignOut() {
+        await authClient.signOut();
+        setMe(null);
+        setDropdownOpen(false);
+        router.push("/");
+        router.refresh();
+    }
+
+    const linkClass = (href: string) =>
+        `rounded-md px-3 py-2 text-sm font-medium transition hover:bg-muted ${
+            pathname === href ? "bg-muted text-foreground" : "text-foreground/80"
+        }`;
+
+    return (
+        <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+            <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
+                <Link href="/" className="flex items-center gap-2 text-lg font-bold text-primary" aria-label="PizzaHub home">
+                    <span aria-hidden="true">🍕</span> PizzaHub
+                </Link>
+
+                <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Primary">
+                    <Link href="/" className={linkClass("/")}>Home</Link>
+                    <Link href="/browse-menu" className={linkClass("/browse-menu")}>Browse Menu</Link>
+                    {dashboardPath && (
+                        <Link href={dashboardPath} className={linkClass(dashboardPath.split("/")[1] ? `/${pathname.split("/")[1]}` : dashboardPath)}>
+                            Dashboard
+                        </Link>
+                    )}
+                </nav>
+
+                <div className="ml-auto flex items-center gap-2">
+                    <ThemeToggle />
+                    {!isPending && !session && (
+                        <div className="hidden items-center gap-2 md:flex">
+                            <Link href="/sign-in">
+                                <Button variant="outline" className="h-9">Sign In</Button>
+                            </Link>
+                            <Link href="/sign-up">
+                                <Button className="h-9">Sign Up</Button>
+                            </Link>
+                        </div>
+                    )}
+                    {session && (
+                        <div className="relative" ref={dropdownRef}>
+                            <button
+                                type="button"
+                                className="flex items-center gap-2 rounded-full border border-border py-1 pl-1 pr-2 text-sm font-medium hover:bg-muted"
+                                aria-haspopup="menu"
+                                aria-expanded={dropdownOpen}
+                                onClick={() => setDropdownOpen((v) => !v)}
+                            >
+                                {avatarUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
+                                ) : (
+                                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                                        {displayName.slice(0, 1).toUpperCase()}
+                                    </span>
+                                )}
+                                <span className="hidden max-w-28 truncate sm:block">{displayName}</span>
+                                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            {dropdownOpen && (
+                                <div
+                                    role="menu"
+                                    className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-border bg-background p-2 shadow-lg"
+                                >
+                                    <div className="px-3 py-2">
+                                        <p className="truncate text-sm font-semibold">{displayName}</p>
+                                        {role && <p className="text-xs capitalize text-muted-foreground">{role}</p>}
+                                    </div>
+                                    {dashboardPath && (
+                                        <Link href={dashboardPath} role="menuitem" className="block rounded-md px-3 py-2 text-sm hover:bg-muted">
+                                            Dashboard
+                                        </Link>
+                                    )}
+                                    <Link href="/profile" role="menuitem" className="block rounded-md px-3 py-2 text-sm hover:bg-muted">
+                                        Profile Settings
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        className="block w-full rounded-md px-3 py-2 text-left text-sm text-destructive hover:bg-muted"
+                                        onClick={() => void handleSignOut()}
+                                    >
+                                        Logout
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        className="md:hidden"
+                        aria-label={mobileOpen ? "Close menu" : "Open menu"}
+                        aria-expanded={mobileOpen}
+                        onClick={() => setMobileOpen((v) => !v)}
+                    >
+                        {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+                    </Button>
+                </div>
+            </div>
+
+            {mobileOpen && (
+                <nav className="border-t border-border px-4 py-3 md:hidden" aria-label="Mobile">
+                    <div className="flex flex-col gap-1">
+                        <Link href="/" className={linkClass("/")}>Home</Link>
+                        <Link href="/browse-menu" className={linkClass("/browse-menu")}>Browse Menu</Link>
+                        {session && dashboardPath && (
+                            <Link href={dashboardPath} className={linkClass(dashboardPath)}>Dashboard</Link>
+                        )}
+                        {session && (
+                            <Link href="/profile" className={linkClass("/profile")}>Profile Settings</Link>
+                        )}
+                        {!session && (
+                            <>
+                                <Link href="/sign-in" className={linkClass("/sign-in")}>Sign In</Link>
+                                <Link href="/sign-up" className={linkClass("/sign-up")}>Sign Up</Link>
+                            </>
+                        )}
+                        {session && (
+                            <button
+                                type="button"
+                                className="rounded-md px-3 py-2 text-left text-sm font-medium text-destructive hover:bg-muted"
+                                onClick={() => void handleSignOut()}
+                            >
+                                Logout
+                            </button>
+                        )}
+                    </div>
+                </nav>
+            )}
+        </header>
+    );
+}

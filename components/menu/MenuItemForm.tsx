@@ -43,37 +43,6 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
     const [restoredImages, setRestoredImages] = useState<string[]>([]);
     const [draftRestored, setDraftRestored] = useState(false);
     const [limitInfo, setLimitInfo] = useState<{ currentCount: number; limit: number } | null>(null);
-    // Proactive Free-limit eligibility (create mode): checked against the
-    // backend on mount so directly opening this route at the limit shows
-    // the upgrade prompt and disables submission. The backend remains the
-    // authority (this is UX only); stats are refetched on every mount, so
-    // a just-activated Premium vendor is allowed immediately.
-    const [eligibility, setEligibility] = useState<"loading" | "allowed" | "limited">(
-        isEdit ? "allowed" : "loading"
-    );
-
-    useEffect(() => {
-        if (isEdit || !draftUserId) return;
-        let cancelled = false;
-        getVendorStats()
-            .then((stats) => {
-                if (cancelled) return;
-                if (!stats.isPremium && stats.activeMenuItems >= 3) {
-                    setEligibility("limited");
-                    setLimitInfo({ currentCount: stats.activeMenuItems, limit: 3 });
-                } else {
-                    setEligibility("allowed");
-                }
-            })
-            .catch(() => {
-                // On failure leave submission enabled; the backend limit
-                // check still protects creation authoritatively.
-                if (!cancelled) setEligibility("allowed");
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [isEdit, draftUserId]);
     const [startingCheckout, setStartingCheckout] = useState(false);
     const [appliedDraftFor, setAppliedDraftFor] = useState<string | null>(null);
 
@@ -111,16 +80,19 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
         return data.urls;
     }
 
-    async function handleUpgrade() {
+    // At the Free limit, Submit hands off to Premium Checkout (existing
+    // Stripe flow, returnTo = this Add Menu page). The complete draft —
+    // including already-uploaded ImgBB URLs — is saved first; files are
+    // uploaded now because File objects cannot survive the redirect.
+    // Returns true when the browser is navigating to Stripe.
+    async function startPremiumCheckout(): Promise<boolean> {
         if (!draftUserId) {
             toast.error("Please sign in again to upgrade.", { id: "menu-upgrade-auth" });
-            return;
+            return false;
         }
         setStartingCheckout(true);
         setError(null);
         try {
-            // Files cannot survive the Stripe redirect: upload them first
-            // (only when heading to Checkout) and draft their ImgBB URLs.
             const imageUrls = await uploadPendingFiles();
             saveMenuDraft(draftUserId, {
                 itemName,
@@ -130,13 +102,19 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
                 location,
                 imageUrls,
             });
+            toast.info(
+                "Free plan allows a maximum of 3 published menu items. Premium is required to submit another item — taking you to checkout.",
+                { id: "menu-limit-checkout" }
+            );
             const { checkoutUrl } = await createCheckoutSession("/vendor-dashboard/menu-items/new");
             window.location.href = checkoutUrl;
+            return true;
         } catch (err) {
             setStartingCheckout(false);
             const message = err instanceof ApiError ? err.message : "Could not start Premium checkout. Please try again.";
             setError(message);
             toast.error(message, { id: "menu-upgrade-error" });
+            return false;
         }
     }
 
@@ -187,10 +165,7 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
 
     async function handleSubmit(event: FormEvent) {
         event.preventDefault();
-        if (!isEdit && eligibility === "limited") {
-            setError("Free Menu Limit Reached — upgrade to Premium to add more menu items.");
-            return;
-        }
+        if (submitting || startingCheckout) return; // one action at a time
         setError(null);
 
         const priceValue = Number(price);
@@ -202,22 +177,37 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
             return setError("At least one menu image is required.");
         }
 
-        const form = new FormData();
-        form.set("itemName", itemName.trim());
-        form.set("category", category);
-        form.set("description", description.trim());
-        form.set("price", String(priceValue));
-        form.set("location", location.trim());
-        if (files.length > 0) {
-            for (const file of files) form.append("images", file);
-        } else if (!isEdit && restoredImages.length > 0) {
-            // Restored after Premium Checkout: submit the already-uploaded
-            // ImgBB URLs instead of re-uploading the same images.
-            form.set("imageUrls", JSON.stringify(restoredImages));
-        }
-
         setSubmitting(true);
+        let redirecting = false;
         try {
+            // Fresh eligibility check at click time (create mode only):
+            // Free + already 3 published items -> do NOT call the creation
+            // API; preserve the draft and start Premium Checkout instead.
+            // A stats failure falls through to the API, where the backend
+            // enforces the same rule (and the 409 catch below re-routes).
+            if (!isEdit) {
+                const stats = await getVendorStats().catch(() => null);
+                if (stats && !stats.isPremium && stats.activeMenuItems >= 3) {
+                    setLimitInfo({ currentCount: stats.activeMenuItems, limit: 3 });
+                    redirecting = await startPremiumCheckout();
+                    return;
+                }
+            }
+
+            const form = new FormData();
+            form.set("itemName", itemName.trim());
+            form.set("category", category);
+            form.set("description", description.trim());
+            form.set("price", String(priceValue));
+            form.set("location", location.trim());
+            if (files.length > 0) {
+                for (const file of files) form.append("images", file);
+            } else if (!isEdit && restoredImages.length > 0) {
+                // Restored after Premium Checkout: submit the already-uploaded
+                // ImgBB URLs instead of re-uploading the same images.
+                form.set("imageUrls", JSON.stringify(restoredImages));
+            }
+
             if (isEdit) {
                 await apiRequest(`/vendor/menu-items/${item.id}`, { method: "PUT", body: form });
             } else {
@@ -232,17 +222,23 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
                 ? err.message
                 : "Could not save this menu item. Please try again.";
             if (err instanceof ApiError && err.code === "FREE_MENU_LIMIT_REACHED") {
+                // Race: limit reached between the stats check and creation.
+                // Same hand-off: draft preserved, straight to Checkout.
                 setLimitInfo({
                     currentCount: err.currentCount ?? 3,
                     limit: err.limit ?? 3,
                 });
                 setError(null);
+                redirecting = await startPremiumCheckout();
             } else {
                 setError(message);
+                toast.error(message, { id: "menu-save-error" });
             }
-            toast.error(message, { id: "menu-save-error" });
         } finally {
-            setSubmitting(false);
+            if (!redirecting) {
+                setSubmitting(false);
+                setStartingCheckout(false);
+            }
         }
     }
 
@@ -276,7 +272,7 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
                         type="button"
                         className="mt-3 h-10"
                         disabled={startingCheckout || submitting}
-                        onClick={() => void handleUpgrade()}
+                        onClick={() => void startPremiumCheckout()}
                     >
                         {startingCheckout ? "Starting checkout…" : "Upgrade to Premium — $20"}
                     </Button>
@@ -404,24 +400,15 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
             <div className="flex gap-2">
                 <Button
                     type="submit"
-                    disabled={submitting || eligibility !== "allowed"}
+                    disabled={submitting || startingCheckout}
                     className="h-10"
-                    aria-describedby={eligibility === "limited" ? "menu-limit-hint" : undefined}
                 >
-                    {submitting ? "Saving…" : isEdit ? "Save Changes" : "Submit for Approval"}
+                    {startingCheckout ? "Starting checkout…" : submitting ? "Saving…" : isEdit ? "Save Changes" : "Submit for Approval"}
                 </Button>
                 <Button type="button" variant="outline" className="h-10" onClick={() => router.push("/vendor-dashboard/menu-items")}>
                     Cancel
                 </Button>
             </div>
-            {!isEdit && eligibility === "loading" && (
-                <p className="text-xs text-muted-foreground" role="status">Checking your plan and menu usage…</p>
-            )}
-            {!isEdit && eligibility === "limited" && (
-                <p id="menu-limit-hint" className="text-xs text-muted-foreground">
-                    Submission is disabled on the Free plan limit — use Upgrade to Premium above. Your entries above are preserved.
-                </p>
-            )}
             {!isEdit && (
                 <p className="text-xs text-muted-foreground">
                     New items start as <strong>pending</strong> and appear publicly only after admin approval.

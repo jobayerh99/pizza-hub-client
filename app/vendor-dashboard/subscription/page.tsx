@@ -7,6 +7,7 @@ import { getVendorStats } from "@/lib/orders";
 import {
     cancelPremiumAccess,
     createCheckoutSession,
+    safeReturnTo,
     formatDateTime,
     formatMoney,
     getMyTransactions,
@@ -41,6 +42,17 @@ export default function VendorSubscriptionPage() {
     // while the browser navigates to Stripe — no loading flicker back.
     const [upgrading, setUpgrading] = useState(false);
     const upgradingRef = useRef(false);
+    // Post-payment return path (e.g. Add Menu Item after hitting the Free
+    // limit). Read after mount (browser-only) and validated against the
+    // same-origin allowlist; the server re-validates before use.
+    const [returnTo, setReturnTo] = useState<string | null>(null);
+    useEffect(() => {
+        const t = setTimeout(() => {
+            const raw = new URLSearchParams(window.location.search).get("returnTo");
+            setReturnTo(safeReturnTo(raw));
+        }, 0);
+        return () => clearTimeout(t);
+    }, []);
     const [confirmingCancel, setConfirmingCancel] = useState(false);
 
     const load = useCallback(async () => {
@@ -72,7 +84,7 @@ export default function VendorSubscriptionPage() {
         setUpgrading(true);
         setError(null);
         try {
-            const { checkoutUrl } = await createCheckoutSession();
+            const { checkoutUrl } = await createCheckoutSession(returnTo ?? undefined);
             window.location.href = checkoutUrl;
         } catch (err) {
             upgradingRef.current = false;
@@ -111,6 +123,13 @@ export default function VendorSubscriptionPage() {
             {notice && <p role="status" className="mt-4 rounded-md bg-green-100 px-4 py-3 text-sm text-green-800">{notice}</p>}
             {error && (
                 <p role="alert" className="mt-4 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>
+            )}
+
+            {returnTo === "/vendor-dashboard/menu-items/new" && !sub?.isPremiumActive && (
+                <p className="mt-4 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200" role="status">
+                    You reached the Free plan limit of 3 published menu items. After subscribing, you will be returned to
+                    the Add Menu Item page with your entered information preserved.
+                </p>
             )}
 
             <section className="mt-6 rounded-xl border border-border bg-card p-5" aria-label="Current plan">

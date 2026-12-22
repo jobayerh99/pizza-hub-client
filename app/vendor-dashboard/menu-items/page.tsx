@@ -109,7 +109,7 @@ export default function VendorMenuItemsPage() {
                         Upgrade to Premium to add unlimited menu items and unlock additional benefits. New submissions will be
                         blocked until then — your pending items, if any, stay available for admin review.
                     </p>
-                    <Link href="/vendor-dashboard/subscription" className="mt-3 inline-block">
+                    <Link href="/vendor-dashboard/subscription?returnTo=%2Fvendor-dashboard%2Fmenu-items%2Fnew" className="mt-3 inline-block">
                         <Button className="h-10">Upgrade to Premium — $20</Button>
                     </Link>
                 </div>

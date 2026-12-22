@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+const emptySubscribe = () => () => {};
+
 /** Visible light/dark toggle. System preference remains the default
- *  (ThemeProvider defaultTheme="system"); toggling persists the choice. */
+ *  (ThemeProvider defaultTheme="system"); toggling persists the choice.
+ *  `mounted` comes from useSyncExternalStore (false during SSR/first
+ *  paint, true after hydration) to avoid a hydration mismatch without
+ *  setState-in-effect. */
 export function ThemeToggle() {
     const { resolvedTheme, setTheme } = useTheme();
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => setMounted(true), []);
+    const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
     const isDark = mounted && resolvedTheme === "dark";
 

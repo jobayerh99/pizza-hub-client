@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "@/lib/auth-client";
 import { getCurrentUser } from "@/lib/api";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 const inputClass =
@@ -35,7 +36,9 @@ export default function SignInPage() {
         try {
             const { error } = await signIn.email({ email, password });
             if (error) {
-                setError(error.message || "Sign in failed. Please check your email and password.");
+                const message = error.message || "Sign in failed. Please check your email and password.";
+                setError(message);
+                toast.error(message, { id: "sign-in-error" });
                 return;
             }
             // Confirm the session against Express and read the trusted
@@ -50,6 +53,7 @@ export default function SignInPage() {
                 setError(`You are signed in, but PizzaHub server verification failed: ${detail}`);
                 return;
             }
+            toast.success("Signed in successfully.", { id: "sign-in-success" });
             router.push(callbackUrl);
             router.refresh();
         } catch (err) {

@@ -22,6 +22,9 @@ export default async function AdminDashboardLayout({ children }: { children: Rea
                 <Link href="/admin-dashboard/transactions" className="rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
                     Transactions
                 </Link>
+                <Link href="/profile/settings" className="rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
+                    Profile Settings
+                </Link>
             </nav>
             {children}
         </div>

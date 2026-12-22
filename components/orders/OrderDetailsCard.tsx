@@ -1,6 +1,7 @@
 import { formatDeliveryDate, type Order } from "@/lib/orders";
 import { formatPrice } from "@/lib/menu";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
+import { OrderTimeline } from "@/components/orders/OrderTimeline";
 
 export function OrderDetailsCard({ order, viewer }: { order: Order; viewer: "customer" | "vendor" }) {
     const rows: [string, string][] = [
@@ -69,6 +70,8 @@ export function OrderDetailsCard({ order, viewer }: { order: Order; viewer: "cus
                     </div>
                 )}
             </dl>
+
+            <OrderTimeline order={order} />
         </div>
     );
 }

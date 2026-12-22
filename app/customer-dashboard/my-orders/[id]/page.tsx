@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import { cancelOrder, getMyOrder, type Order } from "@/lib/orders";
 import { OrderDetailsCard } from "@/components/orders/OrderDetailsCard";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -42,9 +43,12 @@ export default function CustomerOrderDetailsPage({ params }: { params: Promise<{
             const updated = await cancelOrder(order.id);
             setOrder(updated);
             setConfirming(false);
+            toast.success("Order cancelled.", { id: "order-cancel" });
         } catch (err) {
             setConfirming(false);
-            setError(err instanceof ApiError ? err.message : "Could not cancel this order.");
+            const message = err instanceof ApiError ? err.message : "Could not cancel this order.";
+            setError(message);
+            toast.error(message, { id: "order-cancel-error" });
         } finally {
             setBusy(false);
         }

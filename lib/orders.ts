@@ -23,6 +23,13 @@ export interface OrderItemSummary {
     isAvailable: boolean | null;
 }
 
+export interface OrderStatusEvent {
+    status: OrderStatus;
+    changedAt: string | null;
+    changedBy: string | null;
+    actorRole: "customer" | "vendor" | string | null;
+}
+
 export interface Order {
     id: string;
     itemId: string;
@@ -36,6 +43,8 @@ export interface Order {
     updatedAt: string | null;
     cancelledAt: string | null;
     decidedAt: string | null;
+    statusHistory?: OrderStatusEvent[];
+    statusHistorySource?: "stored" | "derived";
     item: OrderItemSummary | null;
     vendor: OrderUserSummary | null;
     customer: OrderUserSummary | null;
@@ -72,6 +81,7 @@ export interface VendorStats {
     subscriptionPlan: "free" | "premium";
     subscriptionExpiresAt: string | null;
     isPremium: boolean;
+    menuByStatus?: { pending: number; approved: number; rejected: number; inactive: number };
 }
 
 function withQuery(path: string, params: Record<string, string | number | undefined>) {

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { signIn, signUp } from "@/lib/auth-client";
 import { getCurrentUser, type UserRole } from "@/lib/api";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 const inputClass =
@@ -53,7 +54,9 @@ export default function SignUpPage() {
                 businessName: role === "vendor" ? businessName.trim() || undefined : undefined,
             } as Parameters<typeof signUp.email>[0]);
             if (error) {
-                setError(error.message || "Sign up failed. Please try again.");
+                const message = error.message || "Sign up failed. Please try again.";
+                setError(message);
+                toast.error(message, { id: "sign-up-error" });
                 return;
             }
             // Verify against Express: confirms the trusted MongoDB role.
@@ -72,7 +75,7 @@ export default function SignUpPage() {
                 setError("Account created, but its role could not be confirmed. Please sign in.");
                 return;
             }
-            // Role dashboards are built in Phase 3; land on Home until then.
+            toast.success("Account created — welcome to PizzaHub!", { id: "sign-up-success" });
             router.push("/");
             router.refresh();
         } catch (err) {

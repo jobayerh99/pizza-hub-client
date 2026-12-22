@@ -10,6 +10,7 @@ import {
     type MenuListResponse,
     type MenuStatus,
 } from "@/lib/menu";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -74,12 +75,15 @@ export function AdminMenuItems({ fixedStatus }: { fixedStatus?: MenuStatus }) {
             else if (action === "delete") await apiRequest(`/admin/menu-items/${item.id}`, { method: "DELETE" });
             else await apiRequest(`/admin/menu-items/${item.id}/status`, { method: "PATCH", body: { status: action === "inactivate" ? "inactive" : "approved" } });
             setNotice(`"${item.itemName}" — action completed.`);
+            toast.success(`"${item.itemName}" ${action === "delete" ? "deleted" : `${action}d`}.`, { id: `admin-menu-${action}` });
             setPendingAction(null);
             setRejectReason("");
             await load();
         } catch (err) {
             setPendingAction(null);
-            setError(err instanceof ApiError ? err.message : "Action failed. Please try again.");
+            const message = err instanceof ApiError ? err.message : "Action failed. Please try again.";
+            setError(message);
+            toast.error(message, { id: "admin-menu-error" });
         } finally {
             setBusyId(null);
         }

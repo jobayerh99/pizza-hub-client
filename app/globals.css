@@ -48,14 +48,14 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
+    --background: oklch(0.99 0.012 85);
+    --foreground: oklch(0.21 0.03 50);
+    --card: oklch(1 0.008 85);
+    --card-foreground: oklch(0.21 0.03 50);
+    --popover: oklch(1 0.008 85);
+    --popover-foreground: oklch(0.21 0.03 50);
+    --primary: oklch(0.57 0.19 38);
+    --primary-foreground: oklch(0.99 0.01 85);
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
@@ -83,14 +83,14 @@
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
+    --background: oklch(0.18 0.025 45);
+    --foreground: oklch(0.97 0.015 85);
+    --card: oklch(0.23 0.03 45);
+    --card-foreground: oklch(0.97 0.015 85);
+    --popover: oklch(0.23 0.03 45);
+    --popover-foreground: oklch(0.97 0.015 85);
+    --primary: oklch(0.68 0.17 45);
+    --primary-foreground: oklch(0.16 0.03 45);
     --secondary: oklch(0.269 0 0);
     --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.269 0 0);

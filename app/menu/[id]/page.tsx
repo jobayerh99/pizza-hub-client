@@ -7,6 +7,7 @@ import { apiRequest, ApiError, getCurrentUser, type AuthUser } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { createOrder, todayLocalDateKey } from "@/lib/orders";
 import { formatPrice, vendorDisplayName, type MenuItem } from "@/lib/menu";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 const inputClass =
@@ -201,10 +202,11 @@ export default function MenuDetailsPage({ params }: { params: Promise<{ id: stri
                                     });
                                     setPlacedOrderId(order.id);
                                     setShowOrderForm(false);
+                                    toast.success("Order placed! The vendor will confirm it soon.", { id: "order-placed" });
                                 } catch (err) {
-                                    setOrderError(
-                                        err instanceof ApiError ? err.message : "Could not place your order. Please try again."
-                                    );
+                                    const message = err instanceof ApiError ? err.message : "Could not place your order. Please try again.";
+                                    setOrderError(message);
+                                    toast.error(message, { id: "order-place-error" });
                                 } finally {
                                     setOrderSubmitting(false);
                                 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ApiError } from "@/lib/api";
 import { acceptOrder, formatDeliveryDate, getVendorOrders, rejectOrder, type Order } from "@/lib/orders";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -59,16 +60,18 @@ export default function VendorCustomerOrdersPage() {
         try {
             if (pendingAction.action === "accept") await acceptOrder(pendingAction.order.id);
             else await rejectOrder(pendingAction.order.id);
-            setNotice(
-                pendingAction.action === "accept"
-                    ? `Order for "${pendingAction.order.item?.itemName ?? "item"}" accepted.`
-                    : `Order for "${pendingAction.order.item?.itemName ?? "item"}" rejected.`
-            );
+            const notice = pendingAction.action === "accept"
+                ? `Order for "${pendingAction.order.item?.itemName ?? "item"}" accepted.`
+                : `Order for "${pendingAction.order.item?.itemName ?? "item"}" rejected.`;
+            setNotice(notice);
+            toast.success(notice, { id: `vendor-order-${pendingAction.action}` });
             setPendingAction(null);
             await load();
         } catch (err) {
             setPendingAction(null);
-            setError(err instanceof ApiError ? err.message : "Could not update this order.");
+            const message = err instanceof ApiError ? err.message : "Could not update this order.";
+            setError(message);
+            toast.error(message, { id: "vendor-order-error" });
         } finally {
             setBusy(false);
         }

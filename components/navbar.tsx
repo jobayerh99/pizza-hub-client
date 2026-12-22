@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { getCurrentUser, type AuthUser } from "@/lib/api";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -32,30 +33,41 @@ export function Navbar() {
     const avatarUrl = me?.image ?? sessionUser?.image ?? null;
     const dashboardPath = role ? DASHBOARD_BY_ROLE[role] : null;
 
-    // Trusted role/profile refresh whenever the session identity changes.
+    // Trusted role/profile refresh whenever the session identity changes
+    // (and whenever the profile page reports an update, so the Navbar
+    // avatar/name refresh immediately without a reload or re-login).
+    const sessionUserId = sessionUser?.id;
     useEffect(() => {
-        if (!sessionUser?.id) {
-            setMe(null);
-            return;
+        if (!sessionUserId) {
+            const t = setTimeout(() => setMe(null), 0);
+            return () => clearTimeout(t);
         }
         let cancelled = false;
-        getCurrentUser()
-            .then((u) => {
-                if (!cancelled) setMe(u);
-            })
-            .catch(() => {
-                if (!cancelled) setMe(null);
-            });
+        const refresh = () => {
+            getCurrentUser()
+                .then((u) => {
+                    if (!cancelled) setMe(u);
+                })
+                .catch(() => {
+                    if (!cancelled) setMe(null);
+                });
+        };
+        refresh();
+        window.addEventListener("pizzahub-profile-updated", refresh);
         return () => {
             cancelled = true;
+            window.removeEventListener("pizzahub-profile-updated", refresh);
         };
-    }, [sessionUser?.id]);
+    }, [sessionUserId]);
 
-    // Close menus on navigation / outside click / Escape.
-    useEffect(() => {
+    // Close menus on navigation (React's adjust-state-during-render
+    // pattern for derived-from-prop state).
+    const [prevPathname, setPrevPathname] = useState(pathname);
+    if (prevPathname !== pathname) {
+        setPrevPathname(pathname);
         setMobileOpen(false);
         setDropdownOpen(false);
-    }, [pathname]);
+    }
 
     useEffect(() => {
         function onClick(event: MouseEvent) {
@@ -79,15 +91,16 @@ export function Navbar() {
 
     async function handleSignOut() {
         await authClient.signOut();
+        toast.success("Signed out. See you soon!", { id: "sign-out" });
         setMe(null);
         setDropdownOpen(false);
         router.push("/");
         router.refresh();
     }
 
-    const linkClass = (href: string) =>
+    const linkClass = (href: string, activeOverride?: boolean) =>
         `rounded-md px-3 py-2 text-sm font-medium transition hover:bg-muted ${
-            pathname === href ? "bg-muted text-foreground" : "text-foreground/80"
+            (activeOverride ?? pathname === href) ? "bg-muted text-foreground" : "text-foreground/80"
         }`;
 
     return (
@@ -101,7 +114,7 @@ export function Navbar() {
                     <Link href="/" className={linkClass("/")}>Home</Link>
                     <Link href="/browse-menu" className={linkClass("/browse-menu")}>Browse Menu</Link>
                     {dashboardPath && (
-                        <Link href={dashboardPath} className={linkClass(dashboardPath.split("/")[1] ? `/${pathname.split("/")[1]}` : dashboardPath)}>
+                        <Link href={dashboardPath} className={linkClass(dashboardPath, pathname.startsWith(dashboardPath))}>
                             Dashboard
                         </Link>
                     )}
@@ -153,7 +166,7 @@ export function Navbar() {
                                             Dashboard
                                         </Link>
                                     )}
-                                    <Link href="/profile" role="menuitem" className="block rounded-md px-3 py-2 text-sm hover:bg-muted">
+                                    <Link href="/profile/settings" role="menuitem" className="block rounded-md px-3 py-2 text-sm hover:bg-muted">
                                         Profile Settings
                                     </Link>
                                     <button
@@ -190,7 +203,7 @@ export function Navbar() {
                             <Link href={dashboardPath} className={linkClass(dashboardPath)}>Dashboard</Link>
                         )}
                         {session && (
-                            <Link href="/profile" className={linkClass("/profile")}>Profile Settings</Link>
+                            <Link href="/profile/settings" className={linkClass("/profile/settings", pathname.startsWith("/profile"))}>Profile Settings</Link>
                         )}
                         {!session && (
                             <>

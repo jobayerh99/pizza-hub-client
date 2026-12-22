@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ApiError } from "@/lib/api";
 import { getVendorStats, type VendorStats } from "@/lib/orders";
 import { Button } from "@/components/ui/button";
+import { StatBars } from "@/components/dashboard/StatBars";
 
 export default function VendorOverviewPage() {
     const [stats, setStats] = useState<VendorStats | null>(null);
@@ -51,6 +52,27 @@ export default function VendorOverviewPage() {
                         {card.hint && <p className="mt-1 text-xs text-muted-foreground">{card.hint}</p>}
                     </div>
                 ))}
+            </div>
+
+            <div className="mt-6 grid gap-4 lg:grid-cols-2">
+                <StatBars
+                    title="Menu items by review status"
+                    data={[
+                        { label: "Approved", value: stats?.menuByStatus?.approved ?? 0 },
+                        { label: "Pending", value: stats?.menuByStatus?.pending ?? 0 },
+                        { label: "Rejected", value: stats?.menuByStatus?.rejected ?? 0 },
+                        { label: "Inactive", value: stats?.menuByStatus?.inactive ?? 0 },
+                    ]}
+                />
+                <StatBars
+                    title="Customer orders by status"
+                    data={[
+                        { label: "Pending", value: stats?.pendingOrders ?? 0 },
+                        { label: "Accepted", value: stats?.acceptedOrders ?? 0 },
+                        { label: "Rejected", value: stats?.rejectedOrders ?? 0 },
+                        { label: "Cancelled", value: stats?.cancelledOrders ?? 0 },
+                    ]}
+                />
             </div>
 
             <div className="mt-6 rounded-xl border border-border bg-card p-5">

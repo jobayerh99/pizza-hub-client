@@ -10,6 +10,7 @@ import {
     MENU_CATEGORIES,
     type MenuItem,
 } from "@/lib/menu";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 const inputClass =
@@ -88,14 +89,15 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
             } else {
                 await apiRequest("/vendor/menu-items", { method: "POST", body: form });
             }
+            toast.success(isEdit ? "Menu item updated." : "Menu item created — awaiting admin approval.", { id: "menu-save" });
             router.push("/vendor-dashboard/menu-items");
             router.refresh();
         } catch (err) {
-            setError(
-                err instanceof ApiError
-                    ? err.message
-                    : "Could not save this menu item. Please try again."
-            );
+            const message = err instanceof ApiError
+                ? err.message
+                : "Could not save this menu item. Please try again.";
+            setError(message);
+            toast.error(message, { id: "menu-save-error" });
         } finally {
             setSubmitting(false);
         }

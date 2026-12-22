@@ -9,6 +9,9 @@ export interface AdminStats {
     totalMenuItems: number;
     pendingMenuItems: number;
     totalTransactions: number;
+    usersByRole?: { customer: number; vendor: number; admin: number };
+    menuByStatus?: { pending: number; approved: number; rejected: number; inactive: number };
+    transactionsByStatus?: { paid: number; pending: number; failed: number; expired: number; refunded: number };
 }
 
 export interface AdminUser {

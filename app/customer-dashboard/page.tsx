@@ -11,6 +11,7 @@ import {
     type Order,
 } from "@/lib/orders";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
+import { StatBars } from "@/components/dashboard/StatBars";
 import { Button } from "@/components/ui/button";
 
 export default function CustomerOverviewPage() {
@@ -62,6 +63,18 @@ export default function CustomerOverviewPage() {
                         <p className="mt-1 text-3xl font-bold">{loading ? "…" : (card.value ?? 0)}</p>
                     </div>
                 ))}
+            </div>
+
+            <div className="mt-6">
+                <StatBars
+                    title="Your orders by status"
+                    data={[
+                        { label: "Pending", value: stats?.pending ?? 0 },
+                        { label: "Accepted", value: stats?.accepted ?? 0 },
+                        { label: "Rejected", value: stats?.rejected ?? 0 },
+                        { label: "Cancelled", value: stats?.cancelled ?? 0 },
+                    ]}
+                />
             </div>
 
             <section className="mt-10" aria-labelledby="recent-heading">

@@ -13,6 +13,9 @@ export default async function CustomerDashboardLayout({ children }: { children: 
                 <Link href="/customer-dashboard/my-orders" className="rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
                     My Orders
                 </Link>
+                <Link href="/profile/settings" className="rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
+                    Profile Settings
+                </Link>
             </nav>
             {children}
         </div>

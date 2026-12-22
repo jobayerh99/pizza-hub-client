@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { apiRequest, ApiError, getCurrentUser, type AuthUser } from "@/lib/api";
+import { apiRequest, ApiError, getCurrentUser } from "@/lib/api";
 import { formatPrice, type MenuItem, type MenuListResponse, type MenuStatus } from "@/lib/menu";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -15,7 +15,7 @@ const statusStyles: Record<MenuStatus, string> = {
 };
 
 export default function VendorMenuItemsPage() {
-    const [me, setMe] = useState<AuthUser | null>(null);
+    const [premiumActive, setPremiumActive] = useState(false);
     const [items, setItems] = useState<MenuItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -29,7 +29,11 @@ export default function VendorMenuItemsPage() {
                 getCurrentUser(),
                 apiRequest<MenuListResponse>("/vendor/menu-items?limit=50"),
             ]);
-            setMe(currentUser);
+            setPremiumActive(
+                currentUser.subscriptionPlan === "premium" &&
+                !!currentUser.subscriptionExpiresAt &&
+                new Date(currentUser.subscriptionExpiresAt).getTime() > Date.now()
+            );
             setItems(res.items);
             setError(null);
         } catch (err) {
@@ -79,7 +83,8 @@ export default function VendorMenuItemsPage() {
     }
 
     const activeCount = items.filter((i) => i.status === "approved" && i.isAvailable).length;
-    const isPremium = me?.subscriptionPlan === "premium";
+    const isPremium = premiumActive;
+    const atFreeLimit = !isPremium && activeCount >= 3;
 
     return (
         <main>
@@ -95,6 +100,20 @@ export default function VendorMenuItemsPage() {
                     ? "Premium plan — unlimited active menu items."
                     : `Free plan — ${activeCount} of 3 active menu items used. Deactivate an item or upgrade to Premium to activate more.`}
             </p>
+
+            {atFreeLimit && (
+                <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40" role="alert">
+                    <p className="font-semibold">Free Menu Limit Reached</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        You have already used all 3 menu slots available on your Free plan ({activeCount} of 3 Free Menu Slots Used).
+                        Upgrade to Premium to add unlimited menu items and unlock additional benefits. New submissions will be
+                        blocked until then — your pending items, if any, stay available for admin review.
+                    </p>
+                    <Link href="/vendor-dashboard/subscription" className="mt-3 inline-block">
+                        <Button className="h-10">Upgrade to Premium — $20</Button>
+                    </Link>
+                </div>
+            )}
 
             {notice && <p className="mt-4 rounded-md bg-green-100 px-4 py-3 text-sm text-green-800">{notice}</p>}
             {error && (

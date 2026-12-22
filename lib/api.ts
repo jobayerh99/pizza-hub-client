@@ -28,11 +28,24 @@ export interface AuthUser {
 
 export class ApiError extends Error {
     status: number;
+    /** Machine-readable server error code, e.g. FREE_MENU_LIMIT_REACHED. */
+    code?: string;
+    limit?: number;
+    currentCount?: number;
+    upgradeRequired?: boolean;
 
-    constructor(status: number, message: string) {
+    constructor(
+        status: number,
+        message: string,
+        extra?: { code?: string; limit?: number; currentCount?: number; upgradeRequired?: boolean }
+    ) {
         super(message);
         this.name = "ApiError";
         this.status = status;
+        this.code = extra?.code;
+        this.limit = extra?.limit;
+        this.currentCount = extra?.currentCount;
+        this.upgradeRequired = extra?.upgradeRequired;
     }
 }
 
@@ -93,7 +106,15 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     });
 
     const payload = (await res.json().catch(() => null)) as
-        | { success?: boolean; data?: T; error?: string }
+        | {
+              success?: boolean;
+              data?: T;
+              error?: string;
+              code?: string;
+              limit?: number;
+              currentCount?: number;
+              upgradeRequired?: boolean;
+          }
         | null;
 
     if (!res.ok) {
@@ -102,7 +123,12 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
             (res.status === 401
                 ? "Your session is missing or expired. Please sign in again."
                 : `Request failed (${res.status}). Please try again.`);
-        throw new ApiError(res.status, message);
+        throw new ApiError(res.status, message, {
+            code: payload?.code,
+            limit: payload?.limit,
+            currentCount: payload?.currentCount,
+            upgradeRequired: payload?.upgradeRequired,
+        });
     }
     return (payload?.data ?? payload) as T;
 }

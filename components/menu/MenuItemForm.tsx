@@ -11,6 +11,9 @@ import {
     type MenuItem,
 } from "@/lib/menu";
 import { toast } from "sonner";
+import { authClient } from "@/lib/auth-client";
+import { createCheckoutSession } from "@/lib/subscriptions";
+import { clearMenuDraft, loadMenuDraft, saveMenuDraft } from "@/lib/menuDraft";
 import { Button } from "@/components/ui/button";
 
 const inputClass =
@@ -32,6 +35,91 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const previewsRef = useRef<string[]>([]);
+
+    // Draft preservation across Premium Checkout (create mode only).
+    const { data: session } = authClient.useSession();
+    const draftUserId = session?.user?.id;
+    const [restoredImages, setRestoredImages] = useState<string[]>([]);
+    const [draftRestored, setDraftRestored] = useState(false);
+    const [limitInfo, setLimitInfo] = useState<{ currentCount: number; limit: number } | null>(null);
+    const [startingCheckout, setStartingCheckout] = useState(false);
+    const [appliedDraftFor, setAppliedDraftFor] = useState<string | null>(null);
+
+    // Restore once per vendor via React's adjust-state-during-render
+    // pattern (sessionStorage is client-only; draftUserId is undefined
+    // during SSR/session-pending renders, so this only fires client-side).
+    if (!isEdit && draftUserId && appliedDraftFor !== draftUserId) {
+        setAppliedDraftFor(draftUserId);
+        const draft = loadMenuDraft(draftUserId);
+        if (draft) {
+            if (draft.itemName) setItemName(draft.itemName);
+            if (draft.category && MENU_CATEGORIES.includes(draft.category as (typeof MENU_CATEGORIES)[number])) {
+                setCategory(draft.category);
+            }
+            if (draft.description) setDescription(draft.description);
+            if (draft.price) setPrice(draft.price);
+            if (draft.location) setLocation(draft.location);
+            if (draft.imageUrls.length) setRestoredImages(draft.imageUrls);
+            setDraftRestored(true);
+        }
+    }
+
+    async function uploadPendingFiles(): Promise<string[]> {
+        if (files.length === 0) return restoredImages;
+        const form = new FormData();
+        for (const file of files) form.append("images", file);
+        const data = await apiRequest<{ urls: string[] }>("/vendor/menu-items/images", {
+            method: "POST",
+            body: form,
+        });
+        setRestoredImages(data.urls);
+        setFiles([]);
+        return data.urls;
+    }
+
+    async function handleUpgrade() {
+        if (!draftUserId) {
+            toast.error("Please sign in again to upgrade.", { id: "menu-upgrade-auth" });
+            return;
+        }
+        setStartingCheckout(true);
+        setError(null);
+        try {
+            // Files cannot survive the Stripe redirect: upload them first
+            // (only when heading to Checkout) and draft their ImgBB URLs.
+            const imageUrls = await uploadPendingFiles();
+            saveMenuDraft(draftUserId, {
+                itemName,
+                category,
+                description,
+                price,
+                location,
+                imageUrls,
+            });
+            const { checkoutUrl } = await createCheckoutSession("/vendor-dashboard/menu-items/new");
+            window.location.href = checkoutUrl;
+        } catch (err) {
+            setStartingCheckout(false);
+            const message = err instanceof ApiError ? err.message : "Could not start Premium checkout. Please try again.";
+            setError(message);
+            toast.error(message, { id: "menu-upgrade-error" });
+        }
+    }
+
+    function handleDiscardDraft() {
+        if (draftUserId) clearMenuDraft(draftUserId);
+        setItemName("");
+        setCategory(MENU_CATEGORIES[0]);
+        setDescription("");
+        setPrice("");
+        setLocation("");
+        setFiles([]);
+        setRestoredImages([]);
+        setDraftRestored(false);
+        setLimitInfo(null);
+        setError(null);
+        toast.info("Draft discarded.", { id: "menu-draft-discard" });
+    }
 
     const previews = useMemo(
         () => files.map((f) => URL.createObjectURL(f)),
@@ -72,7 +160,9 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
         if (!description.trim()) return setError("Description is required.");
         if (!Number.isFinite(priceValue) || priceValue <= 0) return setError("Price must be a positive number.");
         if (!location.trim()) return setError("Location is required.");
-        if (!isEdit && files.length === 0) return setError("At least one menu image is required.");
+        if (!isEdit && files.length === 0 && restoredImages.length === 0) {
+            return setError("At least one menu image is required.");
+        }
 
         const form = new FormData();
         form.set("itemName", itemName.trim());
@@ -80,7 +170,13 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
         form.set("description", description.trim());
         form.set("price", String(priceValue));
         form.set("location", location.trim());
-        for (const file of files) form.append("images", file);
+        if (files.length > 0) {
+            for (const file of files) form.append("images", file);
+        } else if (!isEdit && restoredImages.length > 0) {
+            // Restored after Premium Checkout: submit the already-uploaded
+            // ImgBB URLs instead of re-uploading the same images.
+            form.set("imageUrls", JSON.stringify(restoredImages));
+        }
 
         setSubmitting(true);
         try {
@@ -89,6 +185,7 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
             } else {
                 await apiRequest("/vendor/menu-items", { method: "POST", body: form });
             }
+            if (!isEdit && draftUserId) clearMenuDraft(draftUserId);
             toast.success(isEdit ? "Menu item updated." : "Menu item created — awaiting admin approval.", { id: "menu-save" });
             router.push("/vendor-dashboard/menu-items");
             router.refresh();
@@ -96,7 +193,15 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
             const message = err instanceof ApiError
                 ? err.message
                 : "Could not save this menu item. Please try again.";
-            setError(message);
+            if (err instanceof ApiError && err.code === "FREE_MENU_LIMIT_REACHED") {
+                setLimitInfo({
+                    currentCount: err.currentCount ?? 3,
+                    limit: err.limit ?? 3,
+                });
+                setError(null);
+            } else {
+                setError(message);
+            }
             toast.error(message, { id: "menu-save-error" });
         } finally {
             setSubmitting(false);
@@ -109,6 +214,35 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
                 <p role="alert" className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">
                     {error}
                 </p>
+            )}
+
+            {draftRestored && !isEdit && (
+                <div className="rounded-md bg-green-100 px-4 py-3 text-sm text-green-800" role="status">
+                    <p>Your previous entries were restored after Premium checkout. Review them, then submit when ready.</p>
+                    <Button type="button" variant="outline" className="mt-2 h-8 px-3 text-xs" onClick={handleDiscardDraft}>
+                        Discard saved draft
+                    </Button>
+                </div>
+            )}
+
+            {limitInfo && !isEdit && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40" role="alert">
+                    <p className="font-semibold">Free Menu Limit Reached</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        You have already used all {limitInfo.limit} menu slots available on your Free plan (
+                        {limitInfo.currentCount} of {limitInfo.limit} Free Menu Slots Used). Upgrade to Premium to add
+                        unlimited menu items and unlock additional benefits. Your entered information and images will be
+                        preserved and restored when you return.
+                    </p>
+                    <Button
+                        type="button"
+                        className="mt-3 h-10"
+                        disabled={startingCheckout || submitting}
+                        onClick={() => void handleUpgrade()}
+                    >
+                        {startingCheckout ? "Starting checkout…" : "Upgrade to Premium — $20"}
+                    </Button>
+                </div>
             )}
 
             <label className="flex flex-col gap-1 text-sm">
@@ -178,6 +312,28 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
                             {item.images.map((src) => (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img key={src} src={src} alt="" className="h-20 w-28 rounded-lg object-cover" />
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {!isEdit && restoredImages.length > 0 && files.length === 0 && (
+                    <div>
+                        <p className="mb-2 text-xs text-muted-foreground">Restored images (already uploaded):</p>
+                        <div className="flex flex-wrap gap-3">
+                            {restoredImages.map((src, index) => (
+                                <figure key={src + index} className="flex flex-col items-center gap-1">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={src} alt="" className="h-20 w-28 rounded-lg object-cover" />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="h-7 px-2 text-xs"
+                                        onClick={() => setRestoredImages(restoredImages.filter((_, i) => i !== index))}
+                                    >
+                                        Remove
+                                    </Button>
+                                </figure>
                             ))}
                         </div>
                     </div>

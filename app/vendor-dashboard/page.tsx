@@ -83,6 +83,15 @@ export default function VendorOverviewPage() {
                         ? ` (expires ${new Date(stats.subscriptionExpiresAt).toLocaleDateString()})`
                         : ""}
                 </p>
+                {stats && !stats.isPremium && stats.activeMenuItems >= 3 && (
+                    <p className="mt-3 text-sm text-muted-foreground" role="status">
+                        Free Menu Limit Reached — {stats.activeMenuItems} of 3 Free Menu Slots Used.{" "}
+                        <Link href="/vendor-dashboard/subscription" className="font-medium text-primary underline">
+                            Upgrade to Premium — $20
+                        </Link>{" "}
+                        for unlimited menu items.
+                    </p>
+                )}
                 <div className="mt-4 flex flex-wrap gap-2">
                     <Link href="/vendor-dashboard/customer-orders">
                         <Button variant="outline" className="h-9">Customer Orders</Button>

@@ -47,11 +47,29 @@ export async function getSubscription(): Promise<SubscriptionState> {
     return apiRequest<SubscriptionState>("/vendor/subscription");
 }
 
-export async function createCheckoutSession(): Promise<{ checkoutUrl: string; sessionId: string }> {
-    return apiRequest<{ checkoutUrl: string; sessionId: string }>(
+/** Start Premium Checkout. `returnTo` (validated server-side against an
+ *  allowlist of same-origin paths) is where the vendor lands after
+ *  payment/cancellation — e.g. the Add Menu page with a saved draft. */
+export async function createCheckoutSession(returnTo?: string): Promise<{ checkoutUrl: string; sessionId: string }> {
+    return apiRequest<{ checkoutUrl: string; sessionId: string; reused?: boolean }>(
         "/vendor/subscription/create-checkout-session",
-        { method: "POST", body: {} }
+        { method: "POST", body: returnTo ? { returnTo } : {} }
     );
+}
+
+/** Same-origin allowlist shared by success/cancel return handling. The
+ *  server re-validates; this keeps the client from following arbitrary
+ *  query-string redirects. */
+export const ALLOWED_RETURN_PATHS = new Set([
+    "/vendor-dashboard/menu-items/new",
+    "/vendor-dashboard/subscription",
+    "/vendor-dashboard",
+    "/customer-dashboard",
+]);
+
+export function safeReturnTo(value: string | null | undefined): string | null {
+    if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
+    return ALLOWED_RETURN_PATHS.has(value) ? value : null;
 }
 
 export async function cancelPremiumAccess(): Promise<SubscriptionState> {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { getVendorStats } from "@/lib/orders";
 import {
@@ -34,6 +35,12 @@ export default function VendorSubscriptionPage() {
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    // Dedicated upgrade state + ref guard: the ref blocks a second click
+    // in the same tick (before React disables the button), so exactly one
+    // Checkout Session request is made. On success the state stays set
+    // while the browser navigates to Stripe — no loading flicker back.
+    const [upgrading, setUpgrading] = useState(false);
+    const upgradingRef = useRef(false);
     const [confirmingCancel, setConfirmingCancel] = useState(false);
 
     const load = useCallback(async () => {
@@ -60,14 +67,19 @@ export default function VendorSubscriptionPage() {
     }, [load]);
 
     async function handleUpgrade() {
-        setBusy(true);
+        if (upgradingRef.current) return;
+        upgradingRef.current = true;
+        setUpgrading(true);
         setError(null);
         try {
             const { checkoutUrl } = await createCheckoutSession();
             window.location.href = checkoutUrl;
         } catch (err) {
-            setBusy(false);
-            setError(err instanceof ApiError ? err.message : "Could not start checkout. Please try again.");
+            upgradingRef.current = false;
+            setUpgrading(false);
+            const message = err instanceof ApiError ? err.message : "Could not start checkout. Please try again.";
+            setError(message);
+            toast.error(message, { id: "upgrade-error" });
         }
     }
 
@@ -144,8 +156,8 @@ export default function VendorSubscriptionPage() {
 
                 <div className="mt-5 flex flex-wrap gap-2">
                     {!sub?.isPremiumActive && (
-                        <Button disabled={busy} onClick={() => void handleUpgrade()} className="h-10">
-                            {busy ? "Starting checkout…" : "Upgrade to Premium — $20"}
+                        <Button disabled={busy || upgrading} onClick={() => void handleUpgrade()} className="h-10">
+                            {upgrading ? "Starting checkout…" : "Upgrade to Premium — $20"}
                         </Button>
                     )}
                     {sub?.isPremiumActive && !sub.premiumCancelledAt && (

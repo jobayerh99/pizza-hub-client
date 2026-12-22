@@ -33,11 +33,13 @@ export class ApiError extends Error {
     limit?: number;
     currentCount?: number;
     upgradeRequired?: boolean;
+    /** Payment verification state from the verify endpoint, when present. */
+    paymentStatus?: string;
 
     constructor(
         status: number,
         message: string,
-        extra?: { code?: string; limit?: number; currentCount?: number; upgradeRequired?: boolean }
+        extra?: { code?: string; limit?: number; currentCount?: number; upgradeRequired?: boolean; paymentStatus?: string }
     ) {
         super(message);
         this.name = "ApiError";
@@ -46,6 +48,7 @@ export class ApiError extends Error {
         this.limit = extra?.limit;
         this.currentCount = extra?.currentCount;
         this.upgradeRequired = extra?.upgradeRequired;
+        this.paymentStatus = extra?.paymentStatus;
     }
 }
 
@@ -114,6 +117,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
               limit?: number;
               currentCount?: number;
               upgradeRequired?: boolean;
+              paymentStatus?: string;
           }
         | null;
 
@@ -128,6 +132,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
             limit: payload?.limit,
             currentCount: payload?.currentCount,
             upgradeRequired: payload?.upgradeRequired,
+            paymentStatus: payload?.paymentStatus,
         });
     }
     return (payload?.data ?? payload) as T;

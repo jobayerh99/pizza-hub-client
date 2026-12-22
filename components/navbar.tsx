@@ -21,6 +21,7 @@ export function Navbar() {
     const pathname = usePathname();
     const { data: session, isPending } = authClient.useSession();
     const [me, setMe] = useState<AuthUser | null>(null);
+    const [premiumActive, setPremiumActive] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
@@ -39,17 +40,25 @@ export function Navbar() {
     const sessionUserId = sessionUser?.id;
     useEffect(() => {
         if (!sessionUserId) {
-            const t = setTimeout(() => setMe(null), 0);
+            const t = setTimeout(() => { setMe(null); setPremiumActive(false); }, 0);
             return () => clearTimeout(t);
         }
         let cancelled = false;
         const refresh = () => {
             getCurrentUser()
                 .then((u) => {
-                    if (!cancelled) setMe(u);
+                    if (cancelled) return;
+                    setMe(u);
+                    setPremiumActive(
+                        u.subscriptionPlan === "premium" &&
+                        !!u.subscriptionExpiresAt &&
+                        new Date(u.subscriptionExpiresAt).getTime() > Date.now()
+                    );
                 })
                 .catch(() => {
-                    if (!cancelled) setMe(null);
+                    if (cancelled) return;
+                    setMe(null);
+                    setPremiumActive(false);
                 });
         };
         refresh();
@@ -150,6 +159,11 @@ export function Navbar() {
                                     </span>
                                 )}
                                 <span className="hidden max-w-28 truncate sm:block">{displayName}</span>
+                                {premiumActive && (
+                                    <span className="hidden rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white sm:block">
+                                        Premium
+                                    </span>
+                                )}
                                 <ChevronDown className="h-4 w-4" aria-hidden="true" />
                             </button>
                             {dropdownOpen && (
@@ -160,6 +174,13 @@ export function Navbar() {
                                     <div className="px-3 py-2">
                                         <p className="truncate text-sm font-semibold">{displayName}</p>
                                         {role && <p className="text-xs capitalize text-muted-foreground">{role}</p>}
+                                        {premiumActive && (
+                                            <p className="mt-1">
+                                                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                                                    Premium
+                                                </span>
+                                            </p>
+                                        )}
                                     </div>
                                     {dashboardPath && (
                                         <Link href={dashboardPath} role="menuitem" className="block rounded-md px-3 py-2 text-sm hover:bg-muted">

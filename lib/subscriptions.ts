@@ -47,6 +47,22 @@ export async function getSubscription(): Promise<SubscriptionState> {
     return apiRequest<SubscriptionState>("/vendor/subscription");
 }
 
+export type PaymentVerificationStatus = "paid" | "pending" | "failed";
+
+export interface VerifyCheckoutResult extends SubscriptionState {
+    paymentStatus: PaymentVerificationStatus;
+}
+
+/** Ask the backend to verify this Checkout Session directly with Stripe
+ *  and (if paid + owned) activate Premium through the same idempotent
+ *  service the webhook uses. Never trusts the browser's claim. */
+export async function verifyCheckoutSession(sessionId: string): Promise<VerifyCheckoutResult> {
+    return apiRequest<VerifyCheckoutResult>("/vendor/subscription/verify-checkout-session", {
+        method: "POST",
+        body: { sessionId },
+    });
+}
+
 /** Start Premium Checkout. `returnTo` (validated server-side against an
  *  allowlist of same-origin paths) is where the vendor lands after
  *  payment/cancellation — e.g. the Add Menu page with a saved draft. */

@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { createCheckoutSession } from "@/lib/subscriptions";
+import { getVendorStats } from "@/lib/orders";
 import { clearMenuDraft, loadMenuDraft, saveMenuDraft } from "@/lib/menuDraft";
 import { Button } from "@/components/ui/button";
 
@@ -42,6 +43,37 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
     const [restoredImages, setRestoredImages] = useState<string[]>([]);
     const [draftRestored, setDraftRestored] = useState(false);
     const [limitInfo, setLimitInfo] = useState<{ currentCount: number; limit: number } | null>(null);
+    // Proactive Free-limit eligibility (create mode): checked against the
+    // backend on mount so directly opening this route at the limit shows
+    // the upgrade prompt and disables submission. The backend remains the
+    // authority (this is UX only); stats are refetched on every mount, so
+    // a just-activated Premium vendor is allowed immediately.
+    const [eligibility, setEligibility] = useState<"loading" | "allowed" | "limited">(
+        isEdit ? "allowed" : "loading"
+    );
+
+    useEffect(() => {
+        if (isEdit || !draftUserId) return;
+        let cancelled = false;
+        getVendorStats()
+            .then((stats) => {
+                if (cancelled) return;
+                if (!stats.isPremium && stats.activeMenuItems >= 3) {
+                    setEligibility("limited");
+                    setLimitInfo({ currentCount: stats.activeMenuItems, limit: 3 });
+                } else {
+                    setEligibility("allowed");
+                }
+            })
+            .catch(() => {
+                // On failure leave submission enabled; the backend limit
+                // check still protects creation authoritatively.
+                if (!cancelled) setEligibility("allowed");
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isEdit, draftUserId]);
     const [startingCheckout, setStartingCheckout] = useState(false);
     const [appliedDraftFor, setAppliedDraftFor] = useState<string | null>(null);
 
@@ -60,7 +92,9 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
             if (draft.price) setPrice(draft.price);
             if (draft.location) setLocation(draft.location);
             if (draft.imageUrls.length) setRestoredImages(draft.imageUrls);
-            setDraftRestored(true);
+            if (draft.itemName || draft.description || draft.price || draft.location || draft.imageUrls.length) {
+                setDraftRestored(true);
+            }
         }
     }
 
@@ -153,6 +187,10 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
 
     async function handleSubmit(event: FormEvent) {
         event.preventDefault();
+        if (!isEdit && eligibility === "limited") {
+            setError("Free Menu Limit Reached — upgrade to Premium to add more menu items.");
+            return;
+        }
         setError(null);
 
         const priceValue = Number(price);
@@ -364,13 +402,26 @@ export function MenuItemForm({ item }: MenuItemFormProps) {
             </div>
 
             <div className="flex gap-2">
-                <Button type="submit" disabled={submitting} className="h-10">
+                <Button
+                    type="submit"
+                    disabled={submitting || eligibility !== "allowed"}
+                    className="h-10"
+                    aria-describedby={eligibility === "limited" ? "menu-limit-hint" : undefined}
+                >
                     {submitting ? "Saving…" : isEdit ? "Save Changes" : "Submit for Approval"}
                 </Button>
                 <Button type="button" variant="outline" className="h-10" onClick={() => router.push("/vendor-dashboard/menu-items")}>
                     Cancel
                 </Button>
             </div>
+            {!isEdit && eligibility === "loading" && (
+                <p className="text-xs text-muted-foreground" role="status">Checking your plan and menu usage…</p>
+            )}
+            {!isEdit && eligibility === "limited" && (
+                <p id="menu-limit-hint" className="text-xs text-muted-foreground">
+                    Submission is disabled on the Free plan limit — use Upgrade to Premium above. Your entries above are preserved.
+                </p>
+            )}
             {!isEdit && (
                 <p className="text-xs text-muted-foreground">
                     New items start as <strong>pending</strong> and appear publicly only after admin approval.

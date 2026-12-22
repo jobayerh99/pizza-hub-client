@@ -30,23 +30,45 @@ export default function PaymentSuccessPage() {
     const redirected = useRef(false);
     const failureToastShown = useRef(false);
 
-    const [{ sessionId, returnTo }] = useState(() => {
-        if (typeof window === "undefined") return { sessionId: null as string | null, returnTo: null as string | null };
-        const params = new URLSearchParams(window.location.search);
-        return {
-            sessionId: params.get("session_id"),
-            returnTo: safeReturnTo(params.get("returnTo")),
-        };
-    });
+    // HYDRATION: the initial render must be byte-identical on server and
+    // client. Therefore NOTHING here may read `window`/search params
+    // during render: `phase` starts at the deterministic "verifying" and
+    // the session params start null on BOTH sides. They are populated in
+    // a mount effect (after hydration), and only then may the UI branch
+    // on them (e.g. missing session -> "failed", Add-Menu return text).
+    const [params, setParams] = useState<{ sessionId: string | null; returnTo: string | null } | null>(null);
+    const sessionId = params?.sessionId ?? null;
+    const returnTo = params?.returnTo ?? null;
     const isAddMenuReturn = returnTo === "/vendor-dashboard/menu-items/new";
 
-    const [phase, setPhase] = useState<Phase>(() => (sessionId ? "verifying" : "failed"));
+    const [phase, setPhase] = useState<Phase>("verifying");
     const [result, setResult] = useState<VerifyCheckoutResult | null>(null);
     const [payingAttention, setPayingAttention] = useState(false); // manual retry in flight (stable label; no text flicker)
     const [runId, setRunId] = useState(0);
 
+    // Read browser-only search params AFTER mount (post-hydration).
     useEffect(() => {
-        if (!sessionId) return;
+        let cancelled = false;
+        const t = setTimeout(() => {
+            if (cancelled) return;
+            const search = new URLSearchParams(window.location.search);
+            setParams({
+                sessionId: search.get("session_id"),
+                returnTo: safeReturnTo(search.get("returnTo")),
+            });
+        }, 0);
+        return () => {
+            cancelled = true;
+            clearTimeout(t);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!params) return; // params not readable until after mount
+        if (!sessionId) {
+            const t = setTimeout(() => setPhase("failed"), 0);
+            return () => clearTimeout(t);
+        }
         let cancelled = false;
         let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -130,7 +152,7 @@ export default function PaymentSuccessPage() {
             cancelled = true;
             if (timer) clearTimeout(timer);
         };
-    }, [sessionId, runId, isAddMenuReturn, returnTo, router]);
+    }, [params, sessionId, runId, isAddMenuReturn, returnTo, router]);
 
     function retry() {
         redirected.current = false;

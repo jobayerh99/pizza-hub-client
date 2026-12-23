@@ -3,7 +3,7 @@ import { requireSessionRole } from "@/lib/auth-guard";
 
 // Minimum admin guard/layout for Phase 3 (full dashboard comes later).
 export default async function AdminDashboardLayout({ children }: { children: React.ReactNode }) {
-    await requireSessionRole(["admin"]);
+    await requireSessionRole(["admin"], "/admin-dashboard");
     return (
         <div className="mx-auto w-full max-w-7xl p-6">
             <nav className="mb-6 flex flex-wrap gap-2" aria-label="Admin">

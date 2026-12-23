@@ -8,37 +8,56 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import type { UserRole } from "@/lib/api";
 
-export async function requireSessionRole(roles: UserRole[]) {
+type SessionData = Awaited<ReturnType<typeof auth.api.getSession>>;
+
+export async function requireSessionRole(roles: UserRole[], intendedPath?: string) {
+    const signInWithReturn = intendedPath
+        ? `/sign-in?callbackUrl=${encodeURIComponent(intendedPath)}`
+        : "/sign-in";
     const requestHeaders = await headers();
-    let data: Awaited<ReturnType<typeof auth.api.getSession>> = null;
-    try {
-        data = await auth.api.getSession({ headers: requestHeaders });
-    } catch (firstError) {
-        // Production failure mode observed 2026-12-23: getSession throws
-        // during RSC layout rendering (surfacing as React error #441 and
-        // the generic error boundary) instead of returning null. Log the
-        // safe error details server-side (name/message only — never
-        // cookies, tokens, or secrets) and retry once bypassing the
-        // cookie cache, which is the most common RSC-only failure path.
-        console.error(
-            "[auth-guard] getSession failed, retrying without cookie cache:",
-            firstError instanceof Error ? `${firstError.name}: ${firstError.message}` : String(firstError)
-        );
+
+    // Session validation must never crash the segment: in production,
+    // getSession occasionally throws during RSC layout rendering
+    // (intermittent cold/stale Mongo connections from serverless page
+    // functions; surfaced as React error #441 / error boundary).
+    // Retry a bounded number of times — first plain, then bypassing the
+    // cookie cache / session refresh writes — logging only safe error
+    // details (name/message; never cookies, tokens, or secrets), and
+    // only then fall back to the sign-in redirect (with return path).
+    const attempts: Array<Parameters<typeof auth.api.getSession>[0]> = [
+        { headers: requestHeaders },
+        {
+            headers: requestHeaders,
+            query: { disableCookieCache: true },
+        } as Parameters<typeof auth.api.getSession>[0],
+        {
+            headers: requestHeaders,
+            query: { disableCookieCache: true, disableRefresh: true },
+        } as Parameters<typeof auth.api.getSession>[0],
+    ];
+    let data: SessionData = null;
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < attempts.length; attempt++) {
         try {
-            data = await auth.api.getSession({
-                headers: requestHeaders,
-                query: { disableCookieCache: true },
-            } as Parameters<typeof auth.api.getSession>[0]);
-        } catch (secondError) {
+            data = await auth.api.getSession(attempts[attempt]);
+            lastError = null;
+            break;
+        } catch (err) {
+            lastError = err;
             console.error(
-                "[auth-guard] getSession retry also failed, redirecting to sign-in:",
-                secondError instanceof Error ? `${secondError.name}: ${secondError.message}` : String(secondError)
+                `[auth-guard] getSession attempt ${attempt + 1}/${attempts.length} failed:`,
+                err instanceof Error ? `${err.name}: ${err.message}` : String(err)
             );
-            redirect("/sign-in");
+            if (attempt < attempts.length - 1) {
+                await new Promise((r) => setTimeout(r, 250));
+            }
         }
     }
+    if (lastError) {
+        redirect(signInWithReturn);
+    }
     if (!data?.session) {
-        redirect("/sign-in");
+        redirect(signInWithReturn);
     }
     const { session, user } = data;
     const role = (user as { role?: unknown }).role;

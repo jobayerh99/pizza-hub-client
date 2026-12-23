@@ -3,7 +3,7 @@ import { requireSessionRole } from "@/lib/auth-guard";
 
 // Minimum vendor guard/layout for Phase 3 (full dashboard comes later).
 export default async function VendorDashboardLayout({ children }: { children: React.ReactNode }) {
-    await requireSessionRole(["vendor"]);
+    await requireSessionRole(["vendor"], "/vendor-dashboard");
     return (
         <div className="mx-auto w-full max-w-7xl p-6">
             <nav className="mb-6 flex flex-wrap gap-2" aria-label="Vendor">

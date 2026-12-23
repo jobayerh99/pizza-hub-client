@@ -24,7 +24,15 @@ function createCache(): MongoCache {
         );
     }
     const databaseName = process.env.MONGODB_DATABASE?.trim() || "pizza-hub-db";
-    const client = new MongoClient(uri);
+    // Fail fast on unreachable/stale connections instead of hanging up to
+    // the driver's 30s default server-selection timeout: in serverless
+    // page functions a slow cold connect otherwise outlives the stream
+    // budget and surfaces as a crashed segment. Callers retry once.
+    const client = new MongoClient(uri, {
+        serverSelectionTimeoutMS: 5000,
+        connectTimeoutMS: 5000,
+        maxIdleTimeMS: 60000,
+    });
     return { client, db: client.db(databaseName), connection: null };
 }
 

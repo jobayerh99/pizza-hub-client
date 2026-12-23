@@ -3,7 +3,7 @@ import { requireSessionRole } from "@/lib/auth-guard";
 
 // Minimum customer guard/layout for Phase 4.
 export default async function CustomerDashboardLayout({ children }: { children: React.ReactNode }) {
-    await requireSessionRole(["customer"]);
+    await requireSessionRole(["customer"], "/customer-dashboard");
     return (
         <div className="mx-auto w-full max-w-7xl p-6">
             <nav className="mb-6 flex flex-wrap gap-2" aria-label="Customer">

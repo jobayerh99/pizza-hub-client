@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { AdminCreateMenuItem } from "@/components/admin/AdminCreateMenuItem";
 
 const inputClass =
     "rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -126,6 +127,8 @@ export function AdminMenuItems({ fixedStatus }: { fixedStatus?: MenuStatus }) {
                 Featured Items: {featuredCount}/{FEATURED_LIMIT}
                 {featuredCount >= FEATURED_LIMIT && " — limit reached; remove a featured item to feature another."}
             </p>
+
+            {!fixedStatus && <AdminCreateMenuItem onCreated={() => void load()} />}
 
             <form onSubmit={(e) => e.preventDefault()} className="mt-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="flex flex-col gap-1 text-sm">

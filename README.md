@@ -1,65 +1,129 @@
-# PizzaHub — Frontend
+# PizzaHub
 
-PizzaHub is a pizza ordering & delivery platform connecting customers, pizza
-vendors, and admins. Customers browse approved menus and place orders;
-vendors manage menu items and customer orders; their Premium subscription
-(Stripe, one-time $20 for one year — activation only via verified Stripe
-webhooks in the Express backend) unlocks unlimited menu items and featured
-placement; admins approve menus, manage users, and audit transactions.
+PizzaHub is a pizza ordering platform where customers browse and order menu items, vendors manage menus and orders, and admins manage users and menu submissions.
 
-- **Client repository:** https://github.com/jobayerh99/pizza-hub-client
-- **Server repository:** https://github.com/jobayerh99/pizza-hub-server
-- **Live URL:** not deployed yet (set `BETTER_AUTH_URL` and `NEXT_PUBLIC_SERVER_URL` to the production origins when deploying — see `.env.example`).
+## Live Website
 
-## Tech stack
+https://pizza-hub-client-inky.vercel.app
 
-- Next.js 16 (App Router, Turbopack) + React 19 + TypeScript
-- Tailwind CSS v4 + shadcn/ui (Base UI) + lucide-react icons
-- Better Auth (email/password + Google OAuth) with MongoDB adapter — **auth lives only here**, never in Express
-- `next-themes` (light/dark/system, persisted), `framer-motion` (homepage reveals, reduced-motion aware), `sonner` (toasts)
+## Repositories
 
-## Run locally
+- **Client:** https://github.com/jobayerh99/pizza-hub-client
+- **Server:** https://github.com/jobayerh99/pizza-hub-server
+
+## Important Features
+
+- Customer, Vendor, and Admin authentication with role-based dashboards.
+- Browse, search, filter, sort, and view pizza menu items.
+- Vendors can create and manage menu items and upload images.
+- Admins can manage users and menu submissions.
+- Customers can place orders, view order history, and cancel eligible pending orders.
+- Vendors can manage incoming orders.
+- Stripe Checkout for Vendor Premium upgrades.
+- Responsive interface with dark/light theme.
+
+## Technology Stack
+
+**Client**
+- Next.js
+- React
+- Tailwind CSS
+- shadcn/ui
+- Better Auth
+- Sonner
+- Lucide React
+
+**Server**
+- Node.js
+- Express.js
+- MongoDB Native Driver
+- `@better-auth/mongo-adapter`
+- `better-auth`
+- `jose`
+- `stripe`
+- `multer`
+
+**Other services:** Stripe for payments, ImgBB for image hosting, and MongoDB for database storage.
+
+## Installation and Local Setup
+
+### Requirements
+
+- Node.js
+- npm
+- MongoDB
+- Stripe and ImgBB credentials
+
+### 1. Clone the repositories
 
 ```bash
-npm install
-cp .env.example .env   # then fill in real values (never commit .env)
-npm run dev            # http://localhost:3000
+git clone https://github.com/jobayerh99/pizza-hub-client.git
+git clone https://github.com/jobayerh99/pizza-hub-server.git
 ```
 
-The Express server (`pizza-hub-server`) must also be running (default
-`http://localhost:5000`) and both apps must share the same `MONGODB_URI` /
-database. Scripts: `npm run dev`, `npm run build`, `npm run start`,
-`npm run lint`, `npm run typecheck`.
+### 2. Install dependencies
 
-## Environment variables (names only — see `.env.example`)
+Client:
 
-| Variable | Purpose |
-|---|---|
-| `BETTER_AUTH_SECRET` | Better Auth signing secret (server-side) |
-| `BETTER_AUTH_URL` | Canonical app origin; also the JWT issuer |
-| `BETTER_AUTH_JWT_ISSUER` / `BETTER_AUTH_JWT_AUDIENCE` | JWT plugin issuer/audience (must match server) |
-| `NEXT_PUBLIC_BETTER_AUTH_URL` | Browser-safe auth base URL (optional; defaults to same origin) |
-| `MONGODB_URI`, `MONGODB_DATABASE` | MongoDB Atlas (same DB as the server; Better Auth uses it directly) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth |
-| `NEXT_PUBLIC_SERVER_URL` | Express API base URL used by `lib/api.ts` |
+```bash
+cd pizza-hub-client
+npm install
+```
 
-Stripe secret key, webhook secret, and ImgBB key must **never** be defined in
-this app — all payment/image business operations go through Express.
+Server (open another terminal):
 
-## How it fits together
+```bash
+cd pizza-hub-server
+npm install
+```
 
-- `lib/api.ts` — centralized Express client: fetches a short-lived Better
-  Auth JWT from `/api/auth/token` (in-memory only), sends it as
-  `Authorization: Bearer …`, unwraps `{ success, data }`.
-- Role checks happen three ways (defense in depth): `proxy.ts` (session
-  cookie presence only), server layouts via `lib/auth-guard.ts` (role from
-  the trusted server session/DB), and Express (JWT + MongoDB role on every
-  protected API). Frontend navigation is never authorization.
-- Pages: `/` (hero, featured, categories, Why PizzaHub, How It Works),
-  `/browse-menu`, `/menu/[id]` (order form for customers),
-  `/customer-dashboard`, `/vendor-dashboard` (+ menu CRUD, orders,
-  `/subscription`), `/admin-dashboard` (overview with charts, users, menu
-  approval, transactions), `/profile/settings`, `/payment/success`,
-  `/payment/cancel`, `/sign-in`, `/sign-up`.
-- The payment success page only *polls* Express subscription status — it
-  never activates Premium; only the verified Stripe webhook (in Express) does.
+### 3. Configure environment variables
+
+Create `.env.local` in the client folder and `.env` in the server folder. Add the required variables listed below and provide your own credentials.
+
+**Client — `.env.local`**
+
+```env
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=
+BETTER_AUTH_JWT_ISSUER=
+BETTER_AUTH_JWT_AUDIENCE=
+MONGODB_URI=
+MONGODB_DATABASE=
+NEXT_PUBLIC_SERVER_URL=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+```
+
+**Server — `.env`**
+
+```env
+NODE_ENV=
+PORT=
+MONGODB_URI=
+MONGODB_DATABASE=
+FRONTEND_URL=
+CLIENT_URL=
+AUTH_ISSUER=
+AUTH_JWKS_URL=
+AUTH_AUDIENCE=
+AUTH_JWT_ALGORITHM=
+AUTH_USER_COLLECTION=
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_PRICE_ID=
+IMGBB_API_KEY=
+```
+
+### 4. Run locally
+
+Start the server using the script defined in its `package.json` (commonly `npm run dev`).
+
+Start the client in another terminal:
+
+```bash
+cd pizza-hub-client
+npm run dev
+```
+
+Open the local client URL shown in the terminal, usually `http://localhost:3000`.

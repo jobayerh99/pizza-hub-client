@@ -24,7 +24,7 @@ function isPublicRole(value: unknown): value is PublicRole {
 // PizzaHub JWT settings. Issuer defaults to the app's canonical URL;
 // audience identifies the Express API. Express MUST be configured with the
 // same AUTH_ISSUER / AUTH_AUDIENCE / AUTH_JWT_ALGORITHM values.
-const appUrl = (process.env.BETTER_AUTH_URL || "http://localhost:3000").replace(/\/$/, "");
+const appUrl = (process.env.BETTER_AUTH_URL || "http://localhost:3000").replace(/\/+$/, "");
 const jwtIssuer = process.env.BETTER_AUTH_JWT_ISSUER?.trim() || appUrl;
 const jwtAudience = process.env.BETTER_AUTH_JWT_AUDIENCE?.trim() || "pizza-hub-express";
 

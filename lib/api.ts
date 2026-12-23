@@ -8,9 +8,15 @@
 // - FormData bodies are sent without a manual Content-Type so the browser
 //   sets the multipart boundary; JSON bodies get application/json.
 
+// NEXT_PUBLIC_API_BASE_URL is accepted as an alias (some deployments use
+// that name); NEXT_PUBLIC_SERVER_URL is the original project variable.
+// NOTE: NEXT_PUBLIC_* values are inlined at BUILD time in production —
+// changing them requires a rebuild/redeploy of the frontend.
 const API_BASE_URL = (
-    process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:5000"
-).replace(/\/$/, "");
+    process.env.NEXT_PUBLIC_API_BASE_URL ||
+    process.env.NEXT_PUBLIC_SERVER_URL ||
+    "http://localhost:5000"
+).replace(/\/+$/, "");
 
 export type UserRole = "customer" | "vendor" | "admin";
 

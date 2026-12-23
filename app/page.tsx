@@ -174,14 +174,26 @@ export default function Page() {
                     </p>
                 )}
                 {items === null && !error ? (
-                    <p className="mt-4 text-sm text-muted-foreground">Loading featured items…</p>
+                    <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-busy="true" aria-label="Loading featured items">
+                        {[0, 1, 2, 3].map((i) => (
+                            <div key={i} className="overflow-hidden rounded-xl border border-border bg-card">
+                                <div className="aspect-[4/3] animate-pulse bg-muted" />
+                                <div className="flex flex-col gap-2 p-4">
+                                    <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+                                    <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
+                                    <div className="mt-2 h-9 animate-pulse rounded-md bg-muted" />
+                                </div>
+                            </div>
+                        ))}
+                        <span className="sr-only">Loading featured items…</span>
+                    </div>
                 ) : items && items.length === 0 ? (
                     <p className="mt-4 rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">
                         No featured items are available yet.
                     </p>
                 ) : (
                     <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                        {(items ?? []).map((item) => (
+                        {(items ?? []).slice(0, 8).map((item) => (
                             <MenuCard key={item.id} item={item} />
                         ))}
                     </div>

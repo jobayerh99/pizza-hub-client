@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { signIn, signUp } from "@/lib/auth-client";
-import { getCurrentUser, type UserRole } from "@/lib/api";
+import { ApiError, getCurrentUser, type UserRole } from "@/lib/api";
+import { ALLOWED_IMAGE_TYPES, MAX_MENU_IMAGE_BYTES } from "@/lib/menu";
+import { notifyProfileUpdated, updateProfile, uploadProfileImage } from "@/lib/profile";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
@@ -20,9 +22,48 @@ export default function SignUpPage() {
     const [showPassword, setShowPassword] = useState(false);
     const [role, setRole] = useState<PublicRole>("customer");
     const [businessName, setBusinessName] = useState("");
-    const [imageUrl, setImageUrl] = useState("");
+    const [profileFile, setProfileFile] = useState<File | null>(null);
+    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const [imageError, setImageError] = useState<string | null>(null);
+    const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+    const [uploadedImage, setUploadedImage] = useState<{ key: string; url: string } | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+
+    const fileKey = (f: File) => `${f.name}:${f.size}:${f.lastModified}`;
+
+    function handleFileChange(next: File | null) {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        setPreviewUrl(null);
+        setUploadedImage(null);
+        setUploadStatus(null);
+        if (!next) {
+            setProfileFile(null);
+            setImageError(null);
+            return;
+        }
+        if (!ALLOWED_IMAGE_TYPES.includes(next.type)) {
+            setProfileFile(null);
+            setImageError("Only JPEG, PNG and WebP images are allowed.");
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            return;
+        }
+        if (next.size > MAX_MENU_IMAGE_BYTES) {
+            setProfileFile(null);
+            setImageError("Image must be 5 MB or smaller.");
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            return;
+        }
+        setImageError(null);
+        setProfileFile(next);
+        setPreviewUrl(URL.createObjectURL(next));
+    }
+
+    function handleRemoveImage() {
+        handleFileChange(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+    }
 
     function validatePassword(value: string): string | null {
         if (value.length < 6) return "Password must be at least 6 characters.";
@@ -49,7 +90,6 @@ export default function SignUpPage() {
                 name,
                 email,
                 password,
-                image: imageUrl.trim() || undefined,
                 role,
                 businessName: role === "vendor" ? businessName.trim() || undefined : undefined,
             } as Parameters<typeof signUp.email>[0]);
@@ -74,6 +114,35 @@ export default function SignUpPage() {
             if (currentUser.role !== role) {
                 setError("Account created, but its role could not be confirmed. Please sign in.");
                 return;
+            }
+            // Profile image: the account now exists and the session works,
+            // so upload through the existing authenticated Express/ImgBB
+            // endpoint and save the PERMANENT returned URL via PATCH
+            // /profile. The local preview object URL is never persisted.
+            // A cached upload for the identical file is reused (no dupes).
+            if (profileFile) {
+                try {
+                    setUploadStatus("Uploading your profile image…");
+                    const key = fileKey(profileFile);
+                    const url = uploadedImage?.key === key
+                        ? uploadedImage.url
+                        : await uploadProfileImage(profileFile);
+                    if (uploadedImage?.key !== key) {
+                        setUploadedImage({ key, url });
+                    }
+                    await updateProfile({ image: url });
+                    notifyProfileUpdated();
+                    setUploadStatus("Profile image uploaded.");
+                    toast.success("Profile image uploaded.", { id: "signup-image-uploaded" });
+                } catch (imgErr) {
+                    const detail = imgErr instanceof ApiError ? imgErr.message : "upload failed";
+                    setUploadStatus(null);
+                    setError(`Account created, but your profile image could not be uploaded (${detail}). You can add it later in Profile Settings.`);
+                    toast.error("Account created, but profile image upload failed. You can add it later in Profile Settings.", { id: "signup-image-error" });
+                    router.push("/");
+                    router.refresh();
+                    return;
+                }
             }
             toast.success("Account created — welcome to PizzaHub!", { id: "sign-up-success" });
             router.push("/");
@@ -188,16 +257,48 @@ export default function SignUpPage() {
                     </label>
                 )}
 
-                <label className="flex flex-col gap-1 text-sm">
-                    Profile Image URL (optional)
-                    <input
-                        type="url"
-                        value={imageUrl}
-                        onChange={(e) => setImageUrl(e.target.value)}
-                        className={inputClass}
-                        placeholder="https://…"
-                    />
-                </label>
+                <div className="flex flex-col gap-1 text-sm">
+                    <span>Profile Image (optional)</span>
+                    <div className="flex items-center gap-3">
+                        {previewUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={previewUrl} alt="Profile image preview" className="h-16 w-16 shrink-0 rounded-full object-cover" />
+                        ) : (
+                            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-muted text-lg font-semibold text-muted-foreground" aria-hidden="true">
+                                {(name.trim() || "?").slice(0, 1).toUpperCase()}
+                            </span>
+                        )}
+                        <div className="flex min-w-0 flex-col gap-1">
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
+                                className="text-sm"
+                                aria-label="Upload profile image"
+                            />
+                            <span className="text-xs text-muted-foreground">JPG, PNG or WebP, up to 5 MB.</span>
+                            {profileFile && (
+                                <span className="flex items-center gap-2 text-xs">
+                                    <span className="max-w-36 truncate">{profileFile.name}</span>
+                                    <button
+                                        type="button"
+                                        onClick={handleRemoveImage}
+                                        className="font-medium text-primary underline"
+                                    >
+                                        Remove
+                                    </button>
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                    {imageError && (
+                        <p role="alert" className="text-xs text-destructive">{imageError}</p>
+                    )}
+                    {uploadStatus && (
+                        <p role="status" className="text-xs text-muted-foreground">{uploadStatus}</p>
+                    )}
+                </div>
 
                 {error && (
                     <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">

@@ -24,7 +24,9 @@ const statusStyles: Record<MenuStatus, string> = {
     inactive: "bg-zinc-200 text-zinc-700",
 };
 
-type Action = "approve" | "reject" | "inactivate" | "reactivate" | "delete";
+type Action = "approve" | "reject" | "inactivate" | "reactivate" | "delete" | "feature" | "unfeature";
+
+const FEATURED_LIMIT = 8;
 
 export function AdminMenuItems({ fixedStatus }: { fixedStatus?: MenuStatus }) {
     const [items, setItems] = useState<MenuItem[]>([]);
@@ -38,6 +40,7 @@ export function AdminMenuItems({ fixedStatus }: { fixedStatus?: MenuStatus }) {
     const [busyId, setBusyId] = useState<string | null>(null);
     const [pendingAction, setPendingAction] = useState<{ item: MenuItem; action: Action } | null>(null);
     const [rejectReason, setRejectReason] = useState("");
+    const [featuredCount, setFeaturedCount] = useState(0);
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -51,6 +54,7 @@ export function AdminMenuItems({ fixedStatus }: { fixedStatus?: MenuStatus }) {
         try {
             const res = await apiRequest<MenuListResponse>(`/admin/menu-items?${qs.toString()}`);
             setItems(res.items);
+            if (typeof res.featuredCount === "number") setFeaturedCount(res.featuredCount);
         } catch (err) {
             setError(err instanceof ApiError ? err.message : "Could not load menu items.");
         } finally {
@@ -73,9 +77,19 @@ export function AdminMenuItems({ fixedStatus }: { fixedStatus?: MenuStatus }) {
             if (action === "approve") await apiRequest(`/admin/menu-items/${item.id}/approve`, { method: "POST", body: {} });
             else if (action === "reject") await apiRequest(`/admin/menu-items/${item.id}/reject`, { method: "POST", body: { reason: rejectReason } });
             else if (action === "delete") await apiRequest(`/admin/menu-items/${item.id}`, { method: "DELETE" });
+            else if (action === "feature") await apiRequest(`/admin/menu-items/${item.id}/feature`, { method: "POST", body: {} });
+            else if (action === "unfeature") await apiRequest(`/admin/menu-items/${item.id}/unfeature`, { method: "POST", body: {} });
             else await apiRequest(`/admin/menu-items/${item.id}/status`, { method: "PATCH", body: { status: action === "inactivate" ? "inactive" : "approved" } });
             setNotice(`"${item.itemName}" — action completed.`);
-            toast.success(`"${item.itemName}" ${action === "delete" ? "deleted" : `${action}d`}.`, { id: `admin-menu-${action}` });
+            const successText =
+                action === "delete" ? `"${item.itemName}" deleted.` :
+                action === "feature" ? `"${item.itemName}" added to Featured Menu.` :
+                action === "unfeature" ? `"${item.itemName}" removed from Featured Menu.` :
+                action === "approve" ? `"${item.itemName}" approved.` :
+                action === "reject" ? `"${item.itemName}" rejected.` :
+                action === "inactivate" ? `"${item.itemName}" inactivated.` :
+                `"${item.itemName}" reactivated.`;
+            toast.success(successText, { id: `admin-menu-${action}` });
             setPendingAction(null);
             setRejectReason("");
             await load();
@@ -84,6 +98,10 @@ export function AdminMenuItems({ fixedStatus }: { fixedStatus?: MenuStatus }) {
             const message = err instanceof ApiError ? err.message : "Action failed. Please try again.";
             setError(message);
             toast.error(message, { id: "admin-menu-error" });
+            if (err instanceof ApiError && err.code === "FEATURED_MENU_LIMIT_REACHED") {
+                toast.info(`Featured Items: ${err.currentCount ?? featuredCount}/${err.limit ?? FEATURED_LIMIT}`, { id: "featured-limit-count" });
+                void load();
+            }
         } finally {
             setBusyId(null);
         }
@@ -95,6 +113,8 @@ export function AdminMenuItems({ fixedStatus }: { fixedStatus?: MenuStatus }) {
         inactivate: { title: "Inactivate menu item?", description: "It will immediately disappear from public listings until reactivated by an admin.", label: "Inactivate" },
         reactivate: { title: "Reactivate menu item?", description: "It returns to approved status (subject to the vendor's plan limit).", label: "Reactivate" },
         delete: { title: "Delete menu item?", description: "This permanently deletes the item. This cannot be undone.", label: "Delete" },
+        feature: { title: "Feature this menu item?", description: `It will appear in the homepage Featured Menu (maximum ${FEATURED_LIMIT} featured items).`, label: "Feature Item" },
+        unfeature: { title: "Remove from Featured Menu?", description: "It will no longer appear in the homepage Featured Menu, freeing a featured slot.", label: "Remove from Featured" },
     };
 
     return (
@@ -102,6 +122,10 @@ export function AdminMenuItems({ fixedStatus }: { fixedStatus?: MenuStatus }) {
             <h1 className="text-2xl font-bold">
                 {fixedStatus === "pending" ? "Pending Menu Approvals" : "Manage Menu Items"}
             </h1>
+            <p className="mt-1 text-sm text-muted-foreground" role="status">
+                Featured Items: {featuredCount}/{FEATURED_LIMIT}
+                {featuredCount >= FEATURED_LIMIT && " — limit reached; remove a featured item to feature another."}
+            </p>
 
             <form onSubmit={(e) => e.preventDefault()} className="mt-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="flex flex-col gap-1 text-sm">
@@ -160,6 +184,9 @@ export function AdminMenuItems({ fixedStatus }: { fixedStatus?: MenuStatus }) {
                                     {item.vendor?.isPremium && (
                                         <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-semibold text-white">Premium</span>
                                     )}
+                                    {item.isFeatured && (
+                                        <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">Featured</span>
+                                    )}
                                 </div>
                                 <p className="text-sm text-muted-foreground">
                                     {item.category} · {formatPrice(item.price)} · {item.location} · Vendor: {vendorDisplayName(item)}
@@ -177,7 +204,22 @@ export function AdminMenuItems({ fixedStatus }: { fixedStatus?: MenuStatus }) {
                                     </>
                                 )}
                                 {item.status === "approved" && (
-                                    <Button variant="outline" className="h-9" disabled={busyId === item.id} onClick={() => setPendingAction({ item, action: "inactivate" })}>Inactivate</Button>
+                                    <>
+                                        <Button variant="outline" className="h-9" disabled={busyId === item.id} onClick={() => setPendingAction({ item, action: "inactivate" })}>Inactivate</Button>
+                                        {item.isFeatured ? (
+                                            <Button variant="outline" className="h-9" disabled={busyId === item.id} onClick={() => setPendingAction({ item, action: "unfeature" })}>Remove from Featured</Button>
+                                        ) : (
+                                            <Button
+                                                variant="outline"
+                                                className="h-9"
+                                                disabled={busyId === item.id || featuredCount >= FEATURED_LIMIT}
+                                                title={featuredCount >= FEATURED_LIMIT ? `Featured limit reached (${featuredCount}/${FEATURED_LIMIT})` : undefined}
+                                                onClick={() => setPendingAction({ item, action: "feature" })}
+                                            >
+                                                Feature
+                                            </Button>
+                                        )}
+                                    </>
                                 )}
                                 {item.status === "inactive" && (
                                     <Button variant="outline" className="h-9" disabled={busyId === item.id} onClick={() => setPendingAction({ item, action: "reactivate" })}>Reactivate</Button>

@@ -19,7 +19,7 @@ import { apiRequest, ApiError } from "@/lib/api";
 import { MENU_CATEGORIES, type MenuListResponse } from "@/lib/menu";
 import { MenuCard } from "@/components/menu/MenuCard";
 import { Button } from "@/components/ui/button";
-import heroPizza from "./images/istockphoto-1442417585-1024x1024.jpg";
+import heroPizza from "./images/mrwashingt0n-pepperoni-pizza-8714517_1920.jpg";
 
 // Homepage: database-driven featured items (Premium vendors prioritized
 // server-side) + official category shortcuts + the Phase 6 "Why Choose
@@ -102,7 +102,7 @@ export default function Page() {
 
     useEffect(() => {
         let cancelled = false;
-        apiRequest<MenuListResponse>("/menu/featured?limit=6", { authenticated: false })
+        apiRequest<MenuListResponse>("/menu/featured?limit=8", { authenticated: false })
             .then((res) => {
                 if (!cancelled) setItems(res.items);
             })
@@ -133,10 +133,10 @@ export default function Page() {
                 <div className="relative hidden aspect-[4/3] overflow-hidden rounded-xl lg:block">
                     <Image
                         src={heroPizza}
-                        alt="Freshly baked pizza"
+                        alt="Freshly baked pepperoni pizza"
                         fill
                         sizes="(min-width: 1024px) 50vw, 100vw"
-                        className="object-cover"
+                        className="object-cover transition-transform duration-500 ease-out hover:scale-105 motion-reduce:transition-none motion-reduce:hover:scale-100"
                         priority
                     />
                 </div>

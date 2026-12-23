@@ -114,12 +114,15 @@ export function Navbar() {
 
     return (
         <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
-            <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
-                <Link href="/" className="flex items-center gap-2 text-lg font-bold text-primary" aria-label="PizzaHub home">
+            {/* 1fr/auto/1fr grid: the center nav column is centered against
+                the full navbar width (not just the leftover space), while
+                brand stays left and actions stay right without overlap. */}
+            <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 sm:px-6">
+                <Link href="/" className="flex items-center gap-2 justify-self-start whitespace-nowrap text-lg font-bold text-primary" aria-label="PizzaHub home">
                     <span aria-hidden="true">🍕</span> PizzaHub
                 </Link>
 
-                <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Primary">
+                <nav className="hidden items-center justify-self-center gap-1 md:flex" aria-label="Primary">
                     <Link href="/" className={linkClass("/")}>Home</Link>
                     <Link href="/browse-menu" className={linkClass("/browse-menu")}>Browse Menu</Link>
                     {dashboardPath && (
@@ -129,7 +132,7 @@ export function Navbar() {
                     )}
                 </nav>
 
-                <div className="ml-auto flex items-center gap-2">
+                <div className="flex items-center gap-2 justify-self-end">
                     <ThemeToggle />
                     {!isPending && !session && (
                         <div className="hidden items-center gap-2 md:flex">

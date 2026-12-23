@@ -29,6 +29,8 @@ export interface MenuItem {
     images: string[];
     status: MenuStatus;
     isAvailable: boolean;
+    isFeatured?: boolean;
+    featuredAt?: string | null;
     createdAt: string | null;
     updatedAt: string | null;
     approvedAt: string | null;
@@ -39,6 +41,8 @@ export interface MenuItem {
 
 export interface MenuListResponse {
     items: MenuItem[];
+    featuredCount?: number;
+    featuredLimit?: number;
     pagination?: { page: number; limit: number; total: number; totalPages: number };
 }
 

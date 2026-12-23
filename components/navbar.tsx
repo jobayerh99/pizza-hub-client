@@ -114,15 +114,30 @@ export function Navbar() {
 
     return (
         <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
-            {/* 1fr/auto/1fr grid: the center nav column is centered against
-                the full navbar width (not just the leftover space), while
-                brand stays left and actions stay right without overlap. */}
-            <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 sm:px-6">
-                <Link href="/" className="flex items-center gap-2 justify-self-start whitespace-nowrap text-lg font-bold text-primary" aria-label="PizzaHub home">
+            {/* 1fr/auto/1fr grid: the middle column is centered against the
+                full navbar width (not just the leftover space).
+                Mobile (<md): hamburger left, brand centered, actions right.
+                Desktop (md+): brand left, nav links centered, actions right.
+                Explicit grid placement keeps each item in its column at
+                every width, so the centered element never shifts when the
+                side columns change width (e.g. logged in vs out). */}
+            <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-2 min-[400px]:gap-2 min-[400px]:px-3 sm:gap-3 sm:px-6">
+                <Button
+                    variant="outline"
+                    size="icon"
+                    className="col-start-1 row-start-1 justify-self-start md:hidden"
+                    aria-label={mobileOpen ? "Close menu" : "Open menu"}
+                    aria-expanded={mobileOpen}
+                    onClick={() => setMobileOpen((v) => !v)}
+                >
+                    {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+                </Button>
+
+                <Link href="/" className="col-start-2 row-start-1 flex items-center gap-1.5 justify-self-center whitespace-nowrap text-sm font-bold text-primary min-[400px]:gap-2 min-[400px]:text-base sm:text-lg md:col-start-1 md:justify-self-start" aria-label="PizzaHub home">
                     <span aria-hidden="true">🍕</span> PizzaHub
                 </Link>
 
-                <nav className="hidden items-center justify-self-center gap-1 md:flex" aria-label="Primary">
+                <nav className="hidden items-center justify-self-center gap-1 md:col-start-2 md:row-start-1 md:flex" aria-label="Primary">
                     <Link href="/" className={linkClass("/")}>Home</Link>
                     <Link href="/browse-menu" className={linkClass("/browse-menu")}>Browse Menu</Link>
                     {dashboardPath && (
@@ -132,7 +147,7 @@ export function Navbar() {
                     )}
                 </nav>
 
-                <div className="flex items-center gap-2 justify-self-end">
+                <div className="col-start-3 row-start-1 flex items-center gap-2 justify-self-end">
                     <ThemeToggle />
                     {!isPending && !session && (
                         <div className="hidden items-center gap-2 md:flex">
@@ -148,7 +163,7 @@ export function Navbar() {
                         <div className="relative" ref={dropdownRef}>
                             <button
                                 type="button"
-                                className="flex items-center gap-2 rounded-full border border-border py-1 pl-1 pr-2 text-sm font-medium hover:bg-muted"
+                                className="flex items-center gap-1 rounded-full border border-border py-1 pl-1 pr-1.5 text-sm font-medium hover:bg-muted min-[400px]:gap-2 min-[400px]:pr-2"
                                 aria-haspopup="menu"
                                 aria-expanded={dropdownOpen}
                                 onClick={() => setDropdownOpen((v) => !v)}
@@ -167,7 +182,7 @@ export function Navbar() {
                                         Premium
                                     </span>
                                 )}
-                                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                                <ChevronDown className="hidden h-4 w-4 min-[400px]:block" aria-hidden="true" />
                             </button>
                             {dropdownOpen && (
                                 <div
@@ -205,16 +220,6 @@ export function Navbar() {
                             )}
                         </div>
                     )}
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        className="md:hidden"
-                        aria-label={mobileOpen ? "Close menu" : "Open menu"}
-                        aria-expanded={mobileOpen}
-                        onClick={() => setMobileOpen((v) => !v)}
-                    >
-                        {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-                    </Button>
                 </div>
             </div>
 
